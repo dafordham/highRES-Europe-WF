@@ -38,6 +38,18 @@ FLEET = {
 }
 
 
+def read_gdx(path, names, gams):
+    """[cl] read the symbols in names that the gdx has (only those, it's big).
+    pathway_step.py uses it too"""
+    m = gt.Container(system_directory=gams)
+    m.read(str(path), records=False)
+    there = [n for n in names if n in m.listSymbols()]
+    m = gt.Container(system_directory=gams)
+    if there:
+        m.read(str(path), symbols=there)
+    return m
+
+
 def read_table(m, table):
     """[cl] one variable as {"AT.Solar": level, ...}, None if it's not in the gdx"""
     if table not in m.listSymbols():
@@ -99,12 +111,7 @@ def main():
     if not Path(args.src).is_file():
         sys.exit(f"no results.gdx at {args.src}")
 
-    # [cl] read the capacity variables from the gdx (only those, it's big)
-    m = gt.Container(system_directory=args.gams)
-    m.read(args.src, records=False)
-    there = [t for t in FLEET if t in m.listSymbols()]
-    m = gt.Container(system_directory=args.gams)
-    m.read(args.src, symbols=there)
+    m = read_gdx(args.src, FLEET, args.gams)
     data = {par: read_table(m, table) for table, par in FLEET.items()}
     data = {par: values for par, values in data.items() if values is not None}
 

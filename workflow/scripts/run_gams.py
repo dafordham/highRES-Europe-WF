@@ -28,17 +28,10 @@ with open(snakemake.log[1], "w") as f:
         if not line and process.poll() is not None:
             break
         print(line.decode(), end="")
-        f.write(line.decode())  # [cl] keep newlines, or the log is one run-on line
+        f.write(line.decode())
 
-# [cl] GAMS errors (licensing, compilation, execution) do not raise on their own:
-# they just leave results.gdx missing, which snakemake reports as an opaque
-# "message: None". Fail here with the end of the log so the real cause is in
-# the first log anyone reads.
+# [cl] a GAMS error doesn't raise by itself, snakemake would only say
+# "message: None". say where to look
 returncode = process.wait()
 if returncode != 0:
-    with open(snakemake.log[1]) as f:
-        tail = f.read()[-3000:]
-    raise RuntimeError(
-        f"GAMS exited with code {returncode}.\n"
-        f"--- end of {snakemake.log[1]} ---\n{tail}"
-    )
+    raise RuntimeError(f"GAMS exited with code {returncode}, see {snakemake.log[1]}")

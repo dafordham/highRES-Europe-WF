@@ -748,39 +748,37 @@ rule run_gams:
 # solved by the robust loop instead of one expansion: dispatch the fleet
 # against every realisation, expand on the worst (always once), repeat until
 # all clear (workflow/scripts/pathway_step.py). Both rules write the same
-# results.gdx, so the ruleorder picks one and every rule after it is
-# unchanged. The other settings are documented in
-# config/config_robust_local_5day.yaml.
+# results.gdx, so the ruleorder picks this one and every rule after it is
+# unchanged. Without robust.enabled the rule doesn't exist. The settings are
+# documented in config/config_robust_fox.yaml.
 if robust.get("enabled", False):
+
     ruleorder: run_robust_loop > run_gams
-else:
-    ruleorder: run_gams > run_robust_loop
 
-
-rule run_robust_loop:
-    input:
-        gams_inputs,
-        realisations=robust.get("realisations", "config/realisations.yaml"),
-        vre_parquet=sharedpath / "vre_{year}_.parquet",
-    params:
-        **gams_params,
-        horizonpath=lambda wildcards, output: str(pathlib.Path(output.modelresults).parent),
-        robust=robust,
-        tolerance=lambda wildcards: float(wildcards.tolerance),
-        zones=aggregated_regions,
-        scriptsdir=pathlib.Path(workflow.basedir) / "scripts",
-    # [cl] One job for the whole milestone. A rank runs one dispatch per
-    # realisation at the same time, so cores = realisations x CPLEX threads.
-    threads: robust.get("cores", 1)
-    resources:
-        mem_mb=robust.get("mem_mb", 8000),
-        runtime=robust.get("runtime", "24h"),
-    log:
-        str(horizonpath) + "/robust.log",
-    output:
-        modelresults=protected(horizonpath / "results.gdx"),
-    script:
-        "scripts/run_robust_loop.py"
+    rule run_robust_loop:
+        input:
+            gams_inputs,
+            realisations=robust["realisations"],
+            vre_parquet=sharedpath / "vre_{year}_.parquet",
+        params:
+            **gams_params,
+            horizonpath=lambda wildcards, output: str(pathlib.Path(output.modelresults).parent),
+            tolerance=lambda wildcards: float(wildcards.tolerance),
+            max_iter=robust["max_iter"],
+            zones=aggregated_regions,
+            scriptsdir=pathlib.Path(workflow.basedir) / "scripts",
+        # [cl] One job for the whole milestone. A rank runs one dispatch per
+        # realisation at the same time, so cores = realisations x CPLEX threads.
+        threads: robust["cores"]
+        resources:
+            mem_mb=robust.get("mem_mb", 8000),
+            runtime=robust.get("runtime", "24h"),
+        log:
+            str(horizonpath) + "/robust.log",
+        output:
+            modelresults=protected(horizonpath / "results.gdx"),
+        script:
+            "scripts/run_robust_loop.py"
 
 
 rule convert_results:

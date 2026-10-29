@@ -36,8 +36,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import gams.transfer as gt
 import yaml
+
+from caps2dd import read_gdx
 
 HERE = Path(__file__).resolve().parent
 
@@ -53,7 +54,7 @@ RESULT_FILES = ("results.gdx", "results.db", "results.db.compressed",
                 "capacity_ledger.csv")
 
 # [cl] the numbers we read back from each solve
-SCALARS = ["o_modelstat", "o_solvestat", "o_ens_total", "o_ens_share"]
+SCALARS = ["o_modelstat", "o_ens_total", "o_ens_share"]
 
 # [cl] GAMS can't load CPLEX if the solve dir path is longer than ~212 chars
 # ("Could not find algorithm CPL", status 13), and can't compile past ~228
@@ -88,17 +89,6 @@ def copy_inputs(src, dst):
     for f in Path(src).iterdir():
         if f.is_file() and f.name not in RESULT_FILES:
             shutil.copy2(f, dst / f.name)
-
-
-def read_gdx(path, names, gams):
-    """[cl] read the symbols in names that results.gdx has (only those, it's big)"""
-    m = gt.Container(system_directory=gams)
-    m.read(str(path), records=False)
-    there = [n for n in names if n in m.listSymbols()]
-    m = gt.Container(system_directory=gams)
-    if there:
-        m.read(str(path), symbols=there)
-    return m
 
 
 def solve(d, extra, settings, args):
@@ -146,8 +136,7 @@ def build_realisations(path, source, work, zones, settings, gams, vre_parquet):
                 "--demand", e.get("demand", 1.0), "--zones", ",".join(zones),
                 "--year", setting(settings, "weather_yr", "2010"),
                 "--esys", setting(settings, "esys_scen", "BASE"), "--gams", gams]
-        if vre_parquet:
-            args += ["--vre-parquet", vre_parquet]
+        args += ["--vre-parquet", vre_parquet]
         for flag, k in (("--cf-tech", "cf_tech"), ("--demand-zone", "demand_zone")):
             if e.get(k):
                 args += [flag, ",".join(f"{a}={b}" for a, b in e[k].items())]
@@ -208,14 +197,13 @@ def main():
                     help="output directory, emptied at the start")
     ap.add_argument("--zones", required=True, help="comma separated")
     ap.add_argument("--realisations-file", required=True, help="yaml list")
-    ap.add_argument("--tolerance", type=float, default=0.05,
-                    help="ENS share of each realisation's own demand. 0.05 is a "
-                         "placeholder, nowhere near a reliability standard")
+    ap.add_argument("--tolerance", required=True, type=float,
+                    help="ENS share of each realisation's own demand")
     ap.add_argument("--max-iter", type=int, default=5)
     ap.add_argument("--gams-settings", required=True,
                     help="text file, one GAMS setting per line (the rule writes it)")
-    ap.add_argument("--vre-parquet", help="capacity factors, if not in --model-dir")
-    ap.add_argument("--results-to", help="copy the final results.gdx here")
+    ap.add_argument("--vre-parquet", required=True, help="capacity factors")
+    ap.add_argument("--results-to", required=True, help="copy the final results.gdx here")
     ap.add_argument("--gams", required=True, help="GAMS system directory")
     ap.add_argument("--code", required=True, help="GAMS model directory")
     args = ap.parse_args()
@@ -294,10 +282,8 @@ def main():
     # [cl] hand the final results.gdx to the workflow (the ledger reads it)
     if final_dir is None:
         sys.exit("not converged: nothing delivered, so the pathway stops here")
-    if args.results_to:
-        Path(args.results_to).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(final_dir / "results.gdx", args.results_to)
-        say(f"delivered {final_dir / 'results.gdx'}")
+    shutil.copy2(final_dir / "results.gdx", args.results_to)
+    say(f"delivered {final_dir / 'results.gdx'}")
 
 
 if __name__ == "__main__":

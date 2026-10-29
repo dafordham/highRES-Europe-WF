@@ -14,7 +14,6 @@ from gams_args import gams_settings
 
 p = snakemake.params
 w = snakemake.wildcards
-r = p.robust
 
 horizon = pathlib.Path(p.horizonpath)
 work = horizon / "robust"
@@ -32,7 +31,7 @@ cmd = [
     "--realisations-file", str(snakemake.input.realisations),
     "--vre-parquet", str(snakemake.input.vre_parquet),
     "--tolerance", str(p.tolerance),
-    "--max-iter", str(r.get("max_iter", 5)),
+    "--max-iter", str(p.max_iter),
     "--gams", str(p.gamspath),
     "--code", str(p.sharedcodepath),
     "--gams-settings", str(settings_file),
