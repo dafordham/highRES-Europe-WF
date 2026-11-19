@@ -22,7 +22,8 @@ paths:
   # at Article_Marianne silently solves the other project's model.
   abs_shared_code: /Users/davidfordham/Library/CloudStorage/OneDrive-UniversitetetiOslo/Article_pathways/highRES-Europe-WF/resources/highRES-Europe-GAMS/
   # Short: GAMS fails on solve directories longer than about 212 characters
-  results: work_local_5day_robust
+  # [cl] (with Baseline and the ev_flex level, work_local_5day_robust gave 215)
+  results: work_local
 
 # The robust loop (rule run_robust_loop, workflow/scripts/pathway_step.py).
 # With enabled: false every milestone is one ordinary expansion (run_gams), as
@@ -74,11 +75,10 @@ parameters:
     WindoffshoreFloat: 1000
     HydroRoR: 1000
 
-  # Growth rate scenarios, defined in the technoeconomic database. "UP"
-  # because that is the label their growth rows carry (2026-10-16); their code
-  # keeps only rows labelled with the scenario. Back to their names once the
-  # spreadsheet has them.
-  growth_rate_scenarios: ["UP"]
+  # [cl] Growth rate scenario, the label of the growth rows in the spreadsheet
+  # (Baseline, EarlyAcc, LateAcc). Baseline only, the others are for their
+  # standalone pathway project (18 Nov)
+  growth_rate_scenarios: ["Baseline"]
 
   # Options: "intensity", "budget"
   co2_target_type: "intensity"
@@ -90,8 +90,14 @@ parameters:
   solar_scenarios: ["low"]
   wind_scenarios: ["low"]
 
+  # [cl] Transmission scenarios, the Scenario column of transmission_allowed
+  # (FREE, TYNDP, TYNDP1.5X, TYNDP2X). Each is its own pathway
+  transmission_scenarios: ["TYNDP"]
+
   # Options: "OFF","TYNDP","USER"
-  trans_inv: ["TYNDP"]
+  # [cl] "TYNDP" applies the limits in the data, set by the scenario above.
+  # A plain string: a list reaches GAMS as ['TYNDP'] and then no limit applies
+  trans_inv: "TYNDP"
 
   # Only used if trans_inv set to USER
   trans_cap_lim: 20
@@ -122,7 +128,7 @@ parameters:
 
   EV: "OFF"
   EV_scenario: ["BASE"]
-  EV_flex: 0
+  EV_flex_scenarios: [0]  # [cl] a wildcard in their Snakefile since 3a9c2ec
   V2G: "OFF"
   EV_soc_max: 0.8
   # Hourly minimum state of charge, 24 values, as in their config

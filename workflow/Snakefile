@@ -27,9 +27,10 @@ pd.DataFrame(aggregated_regions).rename(columns={0: "zone"}).to_csv(
 # Pathway scenarios
 solar_scenarios = config["parameters"]["solar_scenarios"]
 wind_scenarios = config["parameters"]["wind_scenarios"] # including social and environmental exclusions
-transmission_scenarios = config["parameters"]["trans_inv"]
+transmission_scenarios = config["parameters"]["transmission_scenarios"]
 emission_scenarios = config["parameters"]["emission_scenarios"]
 growth_scenarios = config["parameters"]["growth_rate_scenarios"]
+ev_flex_scenarios = config["parameters"]["EV_flex_scenarios"]
 
 spatials = config["parameters"]["spatials"]
 psys_scenarios = config["parameters"]["power_system_scenario"]
@@ -60,7 +61,8 @@ windoff_floating_af = config["parameters"]["windoff_floating_af"]
 
 # Generate all combinations of spatials, psys/esys, pathway scenarios 
 combinations = list(itertools.product(spatials, psys_scenarios, esys_scenarios, 
-        solar_scenarios, wind_scenarios, transmission_scenarios, emission_scenarios, growth_scenarios))
+        solar_scenarios, wind_scenarios, transmission_scenarios, emission_scenarios, growth_scenarios,
+        ev_flex_scenarios))
 
 planning_horizons = [str(h) for h in config["parameters"]["planning_horizons"]]
 years = [str(y) for y in config["parameters"]["years"]]
@@ -79,7 +81,7 @@ pathway_combinations = [
 pathway_scenarios = pd.DataFrame(pathway_combinations, 
     columns=["spatial", "psys_scenario", "esys_scenario", 
         "solar_scenario", "wind_scenario", "transmission_scenario", 
-        "emission_scenario", "growth_scenario", "planning_horizon",
+        "emission_scenario", "growth_scenario", "ev_flex_scenario", "planning_horizon",
         "year",
     ]
 )
@@ -94,6 +96,7 @@ wind_scenarios = pathway_scenarios.wind_scenario.to_list()
 transmission_scenarios = pathway_scenarios.transmission_scenario.to_list()
 emission_scenarios = pathway_scenarios.emission_scenario.to_list()
 growth_scenarios = pathway_scenarios.growth_scenario.to_list()
+ev_flex_scenarios = pathway_scenarios.ev_flex_scenario.to_list()
 
 ev_scenario = config["parameters"]["EV_scenario"]
 
@@ -133,13 +136,15 @@ pathlib.Path(resultspath).mkdir(parents=True, exist_ok=True)
 run_name=["psys_scenario","esys_scenario","spatial"]
 
 pathway_scenarios["run_name"]=pathway_scenarios[run_name].stack().groupby(level=0).agg("_".join)
-pathway_scenarios.loc[:, ["solar_scenario", "wind_scenario", "transmission_scenario", "emission_scenario", "growth_scenario", "planning_horizon", "year", "run_name"]].to_csv(resultspath / "scens.csv", index=False, header=False)
+pathway_scenarios.loc[:, ["solar_scenario", "wind_scenario", "transmission_scenario",
+                          "emission_scenario", "growth_scenario", "ev_flex_scenario",
+                          "planning_horizon", "year", "run_name"]].to_csv(resultspath / "scens.csv", index=False, header=False)
 
 # Relative path to workdir
 
 # modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}"
 # sharedpath=resultspath / "{year}_{spatial}"
-pathwaypath = "{solar_scenario}_{wind_scenario}_{transmission_scenario}_{emission_scenario}_{growth_scenario}"
+pathwaypath = "{solar_scenario}_{wind_scenario}_{transmission_scenario}_{emission_scenario}_{growth_scenario}_{ev_flex_scenario}"
 modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}" / pathwaypath
 
 # pathways
@@ -159,6 +164,12 @@ wildcard_constraints:
     psys_scenario="[^/]+",
     esys_scenario="[^/]+",
     spatial="[^/]+",
+    solar_scenario="[^/]+",
+    wind_scenario="[^/]+",
+    transmission_scenario="[^/]+",
+    emission_scenario="[^/]+",
+    growth_scenario="[^/]+",
+    ev_flex_scenario="[^/]+",
     tolerance="[0-9.]+",  # pathways
 
 localrules:
@@ -206,7 +217,7 @@ rule all:
         expand(all_targets, zip, psys_scenario=psys_scenarios, esys_scenario=esys_scenarios,
         year=years, spatial=spatials, horizon=pathway_horizons,
         solar_scenario=solar_scenarios, wind_scenario=wind_scenarios, transmission_scenario=transmission_scenarios,
-        emission_scenario=emission_scenarios, growth_scenario=growth_scenarios)    
+        emission_scenario=emission_scenarios, growth_scenario=growth_scenarios, ev_flex_scenario=ev_flex_scenarios)    
 
 rule build_cplex_opt:
     output:
@@ -229,8 +240,6 @@ rule build_zones_file:
         sharedpath / "zones.dd",
     script:
         "scripts/build_zones.py"
-
-
 
 
 rule build_shapes:
@@ -438,6 +447,7 @@ rule build_technoeconomic_inputs:
         planning_horizon=lambda wildcards: wildcards.horizon,
         baseline_year=config["parameters"]["baseline_year"],
         growth_seed=config["parameters"]["gen_growth_seed_mw"],
+        trans_cap_scenario=lambda wildcards: wildcards.transmission_scenario,
     script:
         "scripts/data2dd.py"
 
@@ -713,14 +723,13 @@ gams_params = dict(
     hydro_res_min=config["parameters"]["hydro_res_min"],
     pgen=config["parameters"]["pgen"],
     emis_price=config["parameters"]["emis_price"],
-    # trans_inv=config["parameters"]["trans_inv"],
-    trans_inv=lambda wildcards: wildcards.transmission_scenario,
+    trans_inv=config["parameters"]["trans_inv"],
     trans_cap_lim=config["parameters"]["trans_cap_lim"],
     unit_commitment=config["parameters"]["unit_commitment"],
     frequency_response=config["parameters"]["frequency_response"],
     store_uc=config["parameters"]["store_uc"],
     EV=config["parameters"]["EV"],
-    EV_flex = config["parameters"]["EV_flex"],
+    EV_flex = "{ev_flex_scenario}",
     V2G=config["parameters"]["V2G"],
     EV_soc_max=config["parameters"]["EV_soc_max"],
 )
