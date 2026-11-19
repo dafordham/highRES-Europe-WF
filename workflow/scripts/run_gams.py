@@ -4,7 +4,7 @@ from gams_args import gams_settings
 
 # TODO - test on linux
 
-# [cl] The settings live in gams_args.py, shared with run_robust_loop.py, so a
+# The settings live in gams_args.py, shared with run_robust_loop.py, so a
 # milestone solved by the robust loop uses exactly the settings of this rule.
 args = [
     snakemake.params.gamspath + "gams",
@@ -30,8 +30,7 @@ with open(snakemake.log[1], "w") as f:
         print(line.decode(), end="")
         f.write(line.decode())
 
-# [cl] a GAMS error doesn't raise by itself, snakemake would only say
-# "message: None". say where to look
+# stop snakemake if we run into a gams error
 returncode = process.wait()
 if returncode != 0:
     raise RuntimeError(f"GAMS exited with code {returncode}, see {snakemake.log[1]}")

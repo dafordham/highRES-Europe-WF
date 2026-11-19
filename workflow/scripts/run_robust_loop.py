@@ -17,10 +17,10 @@ w = snakemake.wildcards
 
 horizon = pathlib.Path(p.horizonpath)
 work = horizon / "robust"
-work.mkdir(parents=True, exist_ok=True)
 
-# pathway_step.py reads the GAMS settings from this file, one per line
-settings_file = work / "gams_settings.txt"
+# pathway_step.py reads the GAMS settings from this file, one per line.
+# Write next to robust.log, so it stays as a record of the run
+settings_file = horizon / "gams_settings.txt"
 settings_file.write_text("\n".join(gams_settings(p, w)))
 
 cmd = [

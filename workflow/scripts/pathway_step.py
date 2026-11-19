@@ -1,30 +1,30 @@
-"""[cl] runs one milestone of the pathway through the robust loop
+"""runs one milestone of the pathway through the robust loop
 
 called by the run_robust_loop rule, once per milestone, all in one SLURM job.
 
 1. starting fleet = the milestone's inputs: existing capacity after
-   retirement + plant under construction (fleet_from_inputs in GAMS)
+   retirement (fleet_from_inputs in GAMS)
 2. rank: dispatch that fleet against every realisation at the same time,
    minimising ENS
-3. least-cost expansion on the worst one. the first time always, also when
-   everything already clears (decided 28 Oct, so the pathway builds every
-   milestone like the single-year one does). new capacity can't go below
-   what earlier expansions built
+3. least-cost expansion on the worst one. the first time always, even
+   when everything already clears. new capacity can't go below what earlier
+   expansions built
 4. rank again. if every realisation's ENS share is under the tolerance, stop,
    otherwise back to 3. tolerance 1 = expand once on the worst and stop
 
-expansions have to be optimal. a dispatch can also end at status 7 (feasible
-but not proven optimal), its ENS is then an upper bound on the minimum: under
-the tolerance that's enough to say it clears, over it we rank on it anyway.
-the barrier stops close to the optimum (2050 on fox, 26 Oct: primal and dual
-0.001% apart), worst case is one expansion we didn't need
+expansions have to be optimal. A dispatch is also allowed to end at status 7
+(feasible but not proven optimal), and its ENS is then an upper bound on the
+minimum: if it's under the tolerance, then that's enough to say it clears.
 
 the work dir is emptied at the start, so a rerun redoes the whole milestone.
 
 Usage:
     python3 pathway_step.py --model-dir <milestone dir> --work <output dir> \
-        --zones AT,CZ,HU,PL --realisations-file <yaml> --gams-settings <txt> \
-        --gams <GAMS dir> --code <highres.gms dir> [--tolerance 0.05]
+        --zones <zone list> --realisations-file <yaml> --tolerance 0.01 \
+        --gams-settings <txt> --vre-parquet <parquet> \
+        --results-to <results.gdx> --gams <GAMS dir> --code <highres.gms dir> \
+        [--max-iter 5]
+    normally run_robust_loop.py fills all of these in
 """
 
 import argparse
@@ -42,33 +42,33 @@ from caps2dd import read_gdx
 
 HERE = Path(__file__).resolve().parent
 
-# [cl] modelstats we accept: 1 optimal, 2 locally optimal, 8 integer (UC)
-# 7 is ok for a dispatch too, see judge()
+# modelstats we accept: 1 optimal, 2 locally optimal, 8 integer (UC)
+# 7 is ok for a dispatch too, indicates an upper limit, see judge()
 OK_MODELSTAT = {1, 2, 8}
 FEASIBLE_MODELSTAT = 7
 
-# [cl] files in a milestone dir that aren't inputs, so they're not copied
+# files in a milestone dir that aren't inputs, so they're not copied
 # into the solve dirs
 RESULT_FILES = ("results.gdx", "results.db", "results.db.compressed",
                 "highres.lst", "highres.log", "solve.log", "robust.log",
-                "capacity_ledger.csv")
+                "capacity_ledger.csv", "gams_settings.txt")
 
-# [cl] the numbers we read back from each solve
+# the numbers we read back from each solve
 SCALARS = ["o_modelstat", "o_ens_total", "o_ens_share"]
 
-# [cl] GAMS can't load CPLEX if the solve dir path is longer than ~212 chars
-# ("Could not find algorithm CPL", status 13), and can't compile past ~228
-# (tested on GAMS 53, 16 Oct 2026)
+# I think from testing that GAMS can't load CPLEX if the solve dir path is
+# longer than ~212 chars ("Could not find algorithm CPL", status 13), and
+# can't compile past ~228 (tested on GAMS 53)
 MAX_PATH = 210
 
 
-# [cl] print straight away, so the log is up to date while the job runs
+# print straight away, so the log is up to date while the job runs
 def say(*a):
     print(*a, flush=True)
 
 
 def script(name, *args):
-    """[cl] run another script in this folder, stop with its output if it fails"""
+    """run another script in this folder, stop with its output if it fails"""
     cmd = [sys.executable, str(HERE / name), *map(str, args)]
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0:
@@ -76,7 +76,7 @@ def script(name, *args):
 
 
 def setting(settings, name, default):
-    """[cl] value of one --name=value GAMS setting"""
+    """value of one --name=value GAMS setting"""
     for s in settings:
         if s.startswith(f"--{name}="):
             return s.split("=", 1)[1]
@@ -84,7 +84,7 @@ def setting(settings, name, default):
 
 
 def copy_inputs(src, dst):
-    """[cl] copy a milestone's input files into a solve dir"""
+    """copy a milestone's input files into a solve dir"""
     dst.mkdir(parents=True, exist_ok=True)
     for f in Path(src).iterdir():
         if f.is_file() and f.name not in RESULT_FILES:
@@ -92,7 +92,7 @@ def copy_inputs(src, dst):
 
 
 def solve(d, extra, settings, args):
-    """[cl] one GAMS solve in dir d. returns the scalars it wrote to results.gdx
+    """one GAMS solve in dir d. returns the scalars it wrote to results.gdx
     (none if there's no gdx) and how long it took"""
     t0 = time.time()
     cmd = [f"{args.gams}/gams", f"{args.code}/highres.gms", *settings, *extra, "lo=2"]
@@ -101,14 +101,14 @@ def solve(d, extra, settings, args):
     s = {}
     if (d / "results.gdx").is_file():
         m = read_gdx(d / "results.gdx", SCALARS, args.gams)
-        # [cl] a scalar that is zero has no record, so toValue gives None
+        # a scalar that is zero has no record, so toValue gives None
         s = {n: m[n].toValue() or 0.0 for n in m.listSymbols()}
     return s, time.time() - t0
 
 
 def judge(s, what, path, dispatch=False):
-    """[cl] can we use this result, and why ("optimal", or "upper bound" for a
-    dispatch at status 7). stops the run if not. an expansion has to be optimal"""
+    """can we use this result, and why. an expansion has to be optimal, a
+    dispatch can be feasible"""
     stat = s.get("o_modelstat")
     if stat is None:
         sys.exit(f"{what}: no model status in the results. Look at {path / 'highres.log'}")
@@ -118,16 +118,21 @@ def judge(s, what, path, dispatch=False):
     if stat == FEASIBLE_MODELSTAT and dispatch:
         return "upper bound"
     hint = ""
-    if not dispatch:
-        hint = ("\n  An infeasible expansion means this realisation cannot be "
-                "served within the limits of the inputs\n  (growth ceilings, "
-                "plant under construction, transmission limits, land).")
+    # 4 = infeasible. only then is there a conflict for iis to find
+    if stat == 4:
+        hint = ("\n  Infeasible: `iis 1` in cplex.opt names the conflicting "
+                "constraints.")
+        if not dispatch:
+            hint += ("\n  An infeasible expansion means this realisation "
+                     "cannot be served within the limits of the inputs.")
     sys.exit(f"{what}: status {stat}, not usable.{hint}\n  Look at "
-             f"{path / 'highres.lst'}. `iis 1` in cplex.opt names the conflict.")
+             f"{path / 'highres.lst'}.")
 
 
 def build_realisations(path, source, work, zones, settings, gams, vre_parquet):
-    """[cl] make an input dir for each realisation in the yaml, with make_realisation.py"""
+    """make an input dir for each realisation in the yaml, with
+    make_realisation.py. This will be removed later on when the final data
+    comes in"""
     entries = yaml.safe_load(Path(path).read_text())
     out = {}
     for e in entries:
@@ -146,19 +151,20 @@ def build_realisations(path, source, work, zones, settings, gams, vre_parquet):
 
 
 def start_fleet(args, settings, work):
-    """[cl] starting fleet from the milestone's inputs, written to a .dd"""
+    """starting fleet from the milestone's inputs, written to a .dd"""
     d = work / "start"
     copy_inputs(args.model_dir, d)
     solve(d, ["--fleet_from_inputs=ON"], settings, args)
     if not (d / "results.gdx").is_file():
         sys.exit(f"fleet_from_inputs wrote no results. Look at {d / 'highres.log'}")
     fleet_dd = work / "fleet_start.dd"
+    # write to a .dd so GAMS can read it
     script("caps2dd.py", "--from", d / "results.gdx", "--to", fleet_dd, "--gams", args.gams)
     return fleet_dd
 
 
 def rank(realisations, fleet_dd, work, settings, args, iteration):
-    """[cl] dispatch the fixed fleet against each realisation, minimising ENS,
+    """dispatch the fixed fleet against each realisation, minimising ENS,
     all at the same time"""
     def one(item):
         name, src = item
@@ -171,12 +177,15 @@ def rank(realisations, fleet_dd, work, settings, args, iteration):
                       "ens": s["o_ens_total"], "modelstat": int(s["o_modelstat"]),
                       "proof": proof}
 
+    # snakemake controls the pathway, one job per milestone. inside a milestone
+    # python runs the dispatches and expansions, so the realisations run side by
+    # side here, as threads in this one job
     with ThreadPoolExecutor(max_workers=len(realisations)) as pool:
         return dict(pool.map(one, realisations.items()))
 
 
 def expand(worst, fleet_dd, work, settings, args, iteration):
-    """[cl] least-cost expansion on the worst realisation, new capacity can only
+    """least-cost expansion on the worst realisation, new capacity can only
     go up from what's already built"""
     d = work / f"iter{iteration}" / "expansion"
     copy_inputs(worst["src"], d)
@@ -209,13 +218,12 @@ def main():
     args = ap.parse_args()
 
     zones = [z.strip() for z in args.zones.split(",") if z.strip()]
-    # [cl] read this before emptying the work dir, the rule puts it there
     settings = Path(args.gams_settings).read_text().splitlines()
     work = args.work.resolve()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
 
-    # [cl] one forced expansion plus the rank after it
+    # one forced expansion plus the rank after it
     if args.max_iter < 2:
         sys.exit("--max-iter has to be at least 2: the first expansion always "
                  "happens, and the rank after it checks the result")
@@ -226,14 +234,14 @@ def main():
                                       zones, settings, args.gams, args.vre_parquet)
     say(f"realisations: {', '.join(realisations)}\n")
 
-    # [cl] check the solve dirs won't be too long for GAMS (see MAX_PATH)
+    # check the solve dirs won't be too long for GAMS (see MAX_PATH)
     longest = max(len(str(work / f"iter{args.max_iter}" / n)) for n in [*realisations, "expansion"])
     if longest > MAX_PATH:
         sys.exit(f"solve directories would be up to {longest} characters long, over "
                  f"{MAX_PATH}, and GAMS then fails to load CPLEX. Use a shorter "
                  f"results path or shorter realisation names.")
 
-    # [cl] the loop: rank, expand on the worst. from the second rank on, stop
+    # the loop: rank, expand on the worst. from the second rank on, stop
     # when all clear
     log, previous_worst, final_dir = [], None, None
     for iteration in range(1, args.max_iter + 1):
@@ -257,7 +265,7 @@ def main():
             say(f"\nall realisations within tolerance at iteration {iteration}")
             break
 
-        # [cl] sanity check: more capacity can't make ENS go up
+        # sanity check: more capacity can't make ENS go up
         if previous_worst is not None and worst["share"] > previous_worst + 1e-9:
             sys.exit(f"\nworst share rose from {previous_worst:.4%} to "
                      f"{worst['share']:.4%} after an expansion. Capacity only "
@@ -273,13 +281,13 @@ def main():
         final_dir, fleet_dd, wall = expand(worst, fleet_dd, work, settings, args, iteration)
         say(f"  expansion solved in {wall:.0f}s\n")
 
-    # [cl] save every rank's results
+    # save every rank's results
     with open(work / "iterations.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(log[0].keys()))
         w.writeheader()
         w.writerows(log)
 
-    # [cl] hand the final results.gdx to the workflow (the ledger reads it)
+    # hand the final results.gdx to the workflow (the ledger reads it)
     if final_dir is None:
         sys.exit("not converged: nothing delivered, so the pathway stops here")
     shutil.copy2(final_dir / "results.gdx", args.results_to)

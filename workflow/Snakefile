@@ -688,6 +688,9 @@ gams_inputs = [
     shared_code_path + "highres_storage_setup.gms",
     shared_code_path + "highres_storage_uc_setup.gms",
     shared_code_path + "highres_uc_setup.gms",
+    # pathways
+    shared_code_path + "highres_fix_fleet.gms",
+    shared_code_path + "highres_fleet_from_inputs.gms",
     horizonpath / "inputs.finished",
     sharedpath / "vre_{year}_.gdx",
 ]
