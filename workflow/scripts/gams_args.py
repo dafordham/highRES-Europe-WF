@@ -6,7 +6,7 @@ scenario settings. ens_obj, fix_fleet and fleet_floor are added by each script
 
 
 def gams_settings(params, wildcards):
-    return [
+    settings = [
         "gdxCompress=1",
         "--codefolderpath=" + str(params.sharedcodepath),
         "--psys_scen=" + str(wildcards.psys_scenario),
@@ -34,3 +34,8 @@ def gams_settings(params, wildcards):
         "--V2G=" + params.V2G,
         "--EV_soc_max=" + str(params.EV_soc_max),
     ]
+    # [cl] technologies that can't be built beyond their mandates. Only passed
+    # when there are some: an empty --key= swallows the next argument
+    if params.gen_no_new:
+        settings.append("--gen_no_new=" + params.gen_no_new)
+    return settings

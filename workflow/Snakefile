@@ -732,6 +732,8 @@ gams_params = dict(
     EV_flex = "{ev_flex_scenario}",
     V2G=config["parameters"]["V2G"],
     EV_soc_max=config["parameters"]["EV_soc_max"],
+    # [cl] technologies that can't be built beyond their mandates, see highres.gms
+    gen_no_new=",".join(config["parameters"].get("gen_no_new", [])),
 )
 
 rule run_gams:
