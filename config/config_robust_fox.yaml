@@ -273,6 +273,8 @@ parameters:
   windon_af: 0.95
   windoff_bottom_af: 0.95
   windoff_floating_af: 0.95
+  # [cl] read by build_vre_cf_grid once their GWA4 bias-correction commit is merged
+  solarpv_af: 0.9
 
 cplex_options:
   lpmethod: 4
