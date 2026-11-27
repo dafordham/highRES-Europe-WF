@@ -50,5 +50,74 @@ The datapackages can be downloaded from [Zenodo](https://doi.org/10.5281/zenodo.
 9. Run `snakemake -c all --configfile config/config_ci.yaml`. Specify your own config file by changing the file name
 
 
+## Climate-robust pathways
+
+With `robust.enabled: true` in the config, each milestone of a pathway is
+solved by a loop instead of one least-cost expansion:
+
+1. Dispatch the milestone's fleet against every climate realisation,
+   minimising energy not served (ENS).
+2. Expand, at least cost and with no shedding, on the realisation with the
+   largest ENS share of its own demand.
+3. Go back to 1, keeping what was built, until every realisation's ENS share
+   is within the tolerance.
+
+The first expansion always happens. Each value in `robust.tolerances` is a
+separate pathway, in a folder `tol<value>`. With `robust.enabled: false` each
+milestone is one ordinary expansion, the single-weather-year pathway to compare
+against. The loop is in `workflow/scripts/pathway_step.py`, an example config
+in `config/config_robust_fox.yaml`.
+
+### Inputs not in the data package
+
+Put these in `resources/`:
+
+- `gen_database.csv`, the existing plant list. Coal, biomass, gas and oil come
+  from Global Energy Monitor's plant trackers, solar, wind and nuclear from a
+  separate plant list
+- `highres_technoeconomic_database.ods`, with the growth rows, the oil rows and
+  the `sunset` column (technologies with no new build beyond plants under
+  construction)
+- `highres_scenarios.xls`, with `Coal`, `NaturalgasCCGTnew`, `OilCCGT` and
+  `OilOCGT` in BASE
+- `europe_demand_<esys>_<horizon>.csv` for each milestone
+
+### Running on a SLURM cluster
+
+Start Snakemake in a `screen` session on a login node. Each milestone is one
+SLURM job, sized in the config's `robust:` block, and Snakemake only waits:
+
+```bash
+snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
+  --executor slurm --default-resources slurm_account=<account> runtime=12h \
+  --keep-going --latency-wait 30 -j 20 -c 18 --rerun-triggers mtime
+```
+
+- `-c` must be at least `robust.cores`, because Snakemake caps every rule's
+  threads at `-c`.
+- Give `runtime` a unit (`12h`). A plain number is read as seconds.
+- Do not set `mem_mb_per_cpu`. It overrides each rule's own memory.
+- Do not put `--job-name` in `slurm_extra`. The executor sets it itself, and
+  with a second one Snakemake hangs after "Execute N jobs".
+- `--rerun-triggers mtime` keeps code changes from rebuilding the capacity
+  factors.
+- To run one milestone only, give its `capacity_ledger.csv` as an absolute
+  path right after `snakemake`.
+
+Follow a milestone in `<milestone>/robust.log`. If a job or Snakemake dies, run
+the same command again: finished milestones are kept, and an unfinished one
+starts over. The default target is each milestone's capacity ledger. The
+analysis files (`results.db`, parquet) are not built, because their rule runs
+on the login node and needs about 50 GB.
+
+### Time and disk
+
+At full year with 28 zones and the CPLEX settings in the example config, a
+dispatch takes about 7 min and 18 GB, an expansion about 1 h and 21 GB.
+`predual -1` is what makes it fast (dispatch 2.5 h to 7 min, expansion 4 h to
+1 h). More threads were slower, and crossover (`solutiontype 1`) takes hours.
+A robust milestone takes about 2 GB of disk, most of it in the solve folders
+under `robust/`.
+
 ## Documentation 
 [Documentation](https://highres-europe-wf.readthedocs.io/en/latest/)

@@ -40,6 +40,8 @@ robust:
   # Cores for the loop: realisations x CPLEX threads. Locally Snakemake caps it
   # at -c.
   cores: 12
+  mem_mb: 8000
+  runtime: "24h"
 
 parameters:
   # developer keeps the shared input files their normal mode deletes as

@@ -148,11 +148,12 @@ pathwaypath = "{solar_scenario}_{wind_scenario}_{transmission_scenario}_{emissio
 modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}" / pathwaypath
 
 # pathways
-# [cl] with the robust loop on, every value in robust.tolerances is its own
-# pathway, in its own folder tol<value> (28 Oct: swept, not one value)
+# with the robust loop on, every value in robust.tolerances is its own
+# pathway, in its own folder tol<value>
 robust = config.get("robust", {})
+robust_on = robust.get("enabled", False)
 tolerances = []
-if robust.get("enabled", False):
+if robust_on:
     tolerances = [str(t) for t in robust["tolerances"]]
     modelpath = modelpath / "tol{tolerance}"
 
@@ -178,9 +179,8 @@ localrules:
     build_technoeconomic_inputs,
     build_zones_file,
     build_shapes,
-    # pathways
-    # [cl] build_vre_cf_grid and build_vre_land_avail need ~50 GB each, so they are
-    # not local: on fox a local rule runs on the login node.
+    # build_vre_cf_grid,
+    # build_vre_land_avail,
     build_vre_cf_inputs,
     build_vre_areas_file,
     build_vre_file,
@@ -196,18 +196,11 @@ localrules:
     build_capacity_ledger,
     build_ev_inputs,
     build_inputs,
-    # [cl] run_gams is deliberately NOT listed here. As a local rule it executes in
-    # the Snakemake process itself, which on fox means the solve runs on the
-    # login node. Leave it out so --executor slurm submits it as a job.
-    #
-    # DO NOT put --job-name in slurm_extra for it either. The SLURM executor
-    # sets the job name itself and rejects a second one inside its submission
-    # thread, so Snakemake prints "Execute N jobs" and then hangs in
-    # futex_do_wait.
+    # run_gams,
 
 
 # pathways
-# [cl] fill in the tolerance first, then the scenarios as usual
+# Fill in the tolerances first, then the scenarios as usual.
 all_targets = horizonpath / config["target"]
 if tolerances:
     all_targets = expand(str(all_targets), tolerance=tolerances, allow_missing=True)
@@ -410,12 +403,10 @@ def resolve_prior_ledger(wildcards):
         return []
     prior_horizon = planning_horizons[idx - 1]
     prior_year = years[idx - 1]
-    # scenario_path = resultspath / f"{wildcards.psys_scenario}_{wildcards.esys_scenario}_{wildcards.spatial}_{wildcards.solar_scenario}_{wildcards.wind_scenario}_{wildcards.transmission_scenario}_{wildcards.emission_scenario}_{wildcards.growth_scenario}"
     # pathways
-    # [cl] from modelpath itself, so it also has the tol<value> level
+    # Built from modelpath, so it includes the tol<value> folder.
     scenario_path = pathlib.Path(str(modelpath).format(**dict(wildcards.items())))
     return scenario_path / f"{prior_horizon}_{prior_year}" / "capacity_ledger.csv"
-    # return modelpath / f"{prior_horizon}_{prior_year}" / "capacity_ledger.csv" # Is it better in this way?
 
 rule build_technoeconomic_inputs:
     input:
@@ -502,7 +493,7 @@ rule build_vre_areas_file:
             if windoff_floating
             else []
         ),
-        # pathways: [cl] ancient, so editing or pulling the scripts does not rebuild every milestone
+        # pathways: ancient, so editing the scripts doesn't make every milestone rerun
         data2dd=ancient(pathlib.Path(workflow.basedir) / "scripts"),
         technoeconomic_database="resources/highres_technoeconomic_database.ods",
     output:
@@ -638,7 +629,7 @@ rule build_ev_inputs:
         "resources/ev_data/EV_driving_demand_kWh.csv",
         "resources/ev_data/EV_charging_demand_to_EV_kWh.csv",
         ev_scenarios="resources/ev_data/ev_scenarios.csv",
-        # pathways: [cl] ancient, so editing or pulling the scripts does not rebuild every milestone
+        # pathways: ancient, so editing the scripts doesn't make every milestone rerun
         data2dd=ancient(pathlib.Path(workflow.basedir) / "scripts"),
     output:
         horizonpath / "ev_data.dd",
@@ -706,9 +697,8 @@ gams_inputs = [
 ]
 
 # pathways
-# [cl] The scenario settings of a solve, shared by run_gams and run_robust_loop so
-# that both solve a milestone the same way. workflow/scripts/gams_args.py turns
-# them into GAMS arguments.
+# The settings of a solve, shared by run_gams and run_robust_loop so both
+# solve a milestone the same way. gams_args.py turns them into GAMS arguments.
 gams_params = dict(
     gamspath=gamspath,
     #co2intensity=config["parameters"]["co2target"],
@@ -741,7 +731,7 @@ rule run_gams:
         **gams_params,
         horizonpath=lambda wildcards, output: str(pathlib.Path(output.modelresults).parent),
     # pathways
-    # [cl] the job's cores = CPLEX threads, so SLURM gives the solve what it uses
+    # The job's cores are the CPLEX threads.
     threads: config["cplex_options"]["threads"]
     resources:
         mem_mb=50000,
@@ -756,14 +746,10 @@ rule run_gams:
 
 
 # pathways
-# [cl] Climate-Robust Pathways. With robust.enabled in the config, a milestone is
-# solved by the robust loop instead of one expansion: dispatch the fleet
-# against every realisation, expand on the worst (always once), repeat until
-# all clear (workflow/scripts/pathway_step.py). Both rules write the same
-# results.gdx, so the ruleorder picks this one and every rule after it is
-# unchanged. Without robust.enabled the rule doesn't exist. The settings are
-# documented in config/config_robust_fox.yaml.
-if robust.get("enabled", False):
+# With robust.enabled, a milestone is solved by the robust loop
+# (pathway_step.py) instead of one expansion. Both rules write results.gdx, so
+# ruleorder picks this one and the rules after it don't change.
+if robust_on:
 
     ruleorder: run_robust_loop > run_gams
 
@@ -779,12 +765,12 @@ if robust.get("enabled", False):
             max_iter=robust["max_iter"],
             zones=aggregated_regions,
             scriptsdir=pathlib.Path(workflow.basedir) / "scripts",
-        # [cl] One job for the whole milestone. A rank runs one dispatch per
-        # realisation at the same time, so cores = realisations x CPLEX threads.
+        # One job for the whole milestone. The dispatches of a rank run at
+        # the same time, so cores = realisations x CPLEX threads.
         threads: robust["cores"]
         resources:
-            mem_mb=robust.get("mem_mb", 8000),
-            runtime=robust.get("runtime", "24h"),
+            mem_mb=robust["mem_mb"],
+            runtime=robust["runtime"],
         log:
             str(horizonpath) + "/robust.log",
         output:
@@ -810,7 +796,7 @@ rule build_capacity_ledger:
         zones="resources/zones.csv",
         results_gdx=rules.run_gams.output.modelresults,
         prior_ledger=resolve_prior_ledger,
-        # pathways: [cl] ancient, so editing or pulling the scripts does not rebuild every milestone
+        # pathways: ancient, so editing the scripts doesn't make every milestone rerun
         data2dd=ancient(pathlib.Path(workflow.basedir) / "scripts"),
         gen_database="resources/gen_database.csv",
     output:
