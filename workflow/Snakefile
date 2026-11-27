@@ -125,7 +125,7 @@ abs_gams_code_path = cwd / pathlib.Path(config["paths"]["abs_shared_code"])
 scenario_exclusions_path = "resources/scenario_exclusions/"
 
 # Relative path to the results
-# TODO: Vetle: --directory, flag for å sette results directory?
+# TODO: Vetle: --directory, flag for ï¿½ sette results directory?
 # resultspath = "results/"
 resultspath = cwd / pathlib.Path(config["paths"]["results"])
 pathlib.Path(resultspath).mkdir(parents=True, exist_ok=True)
@@ -647,7 +647,7 @@ rule build_inputs:
         storedd=horizonpath / "{psys_scenario}_store.dd",
         transdd=horizonpath / "trans.dd",
         cplexopt=sharedpath / "cplex.opt",
-        evdatadd=horizonpath / "ev_data.dd",
+        evdatadd=horizonpath / "ev_data.dd" if config["parameters"]["EV"]!="OFF" else [],
     output:
         touch(horizonpath / "inputs.finished"),
     run:
