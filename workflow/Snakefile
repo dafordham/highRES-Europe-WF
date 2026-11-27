@@ -746,8 +746,8 @@ rule run_gams:
 
 
 # pathways
-# With robust.enabled, a milestone is solved by the robust loop
-# (pathway_step.py) instead of one expansion. Both rules write results.gdx, so
+# With robust.enabled, a milestone is solved by the robust loop in
+# pathway_step.py instead of one expansion. Both rules write results.gdx, so
 # ruleorder picks this one and the rules after it don't change.
 if robust_on:
 

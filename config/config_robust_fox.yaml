@@ -17,12 +17,11 @@ paths:
 robust:
   enabled: true
   realisations: config/realisations_zonal_test.yaml
-  # The ENS tolerance for the robust loop. Can be a list of tolerances for
-  # multiple pathways, e.g. [0.01, 0.02, 0.05]. The robust loop will stop when
-  # every realisation's ENS share (of its annual demand) is below the
-  # tolerance. Don't set to zero!
+  # ENS tolerance, as a share of each realisation's annual demand. Each value
+  # is its own pathway. After the first expansion the loop stops once every
+  # realisation is under it. Don't set to zero!
   tolerances: [0.01]
-  # The max number of expansions per milestone.
+  # The most ranks per milestone.
   max_iter: 5
   # The SLURM job of one milestone. cores = realisations x CPLEX threads.
   cores: 18

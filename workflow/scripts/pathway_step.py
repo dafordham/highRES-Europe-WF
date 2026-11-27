@@ -42,8 +42,8 @@ from caps2dd import read_gdx
 
 HERE = Path(__file__).resolve().parent
 
-# modelstats we accept: 1 optimal, 2 locally optimal, 8 integer (UC)
-# 7 is ok for a dispatch too, indicates an upper limit, see judge()
+# model statuses we accept: 1 optimal, 2 locally optimal, 8 integer.
+# 7 is ok for a dispatch too, its ENS is then an upper bound, see judge()
 OK_MODELSTAT = {1, 2, 8}
 FEASIBLE_MODELSTAT = 7
 
@@ -56,9 +56,7 @@ RESULT_FILES = ("results.gdx", "results.db", "results.db.compressed",
 # the numbers we read back from each solve
 SCALARS = ["o_modelstat", "o_ens_total", "o_ens_share"]
 
-# I think from testing that GAMS can't load CPLEX if the solve dir path is
-# longer than ~212 chars ("Could not find algorithm CPL", status 13), and
-# can't compile past ~228 (tested on GAMS 53)
+# longest solve dir path GAMS can handle. past it, GAMS can't load CPLEX
 MAX_PATH = 210
 
 
@@ -92,8 +90,8 @@ def copy_inputs(src, dst):
 
 
 def solve(d, extra, settings, args):
-    """one GAMS solve in dir d. returns the scalars it wrote to results.gdx
-    (none if there's no gdx) and how long it took"""
+    """one GAMS solve in dir d. returns the scalars it wrote to results.gdx,
+    empty if there's no gdx, and how long it took"""
     t0 = time.time()
     cmd = [f"{args.gams}/gams", f"{args.code}/highres.gms", *settings, *extra, "lo=2"]
     with open(d / "solve.log", "w") as log:
@@ -131,8 +129,7 @@ def judge(s, what, path, dispatch=False):
 
 def build_realisations(path, source, work, zones, settings, gams, vre_parquet):
     """make an input dir for each realisation in the yaml, with
-    make_realisation.py. This will be removed later on when the final data
-    comes in"""
+    make_realisation.py. a stand-in until the C2E data comes in"""
     entries = yaml.safe_load(Path(path).read_text())
     out = {}
     for e in entries:
@@ -158,7 +155,6 @@ def start_fleet(args, settings, work):
     if not (d / "results.gdx").is_file():
         sys.exit(f"fleet_from_inputs wrote no results. Look at {d / 'highres.log'}")
     fleet_dd = work / "fleet_start.dd"
-    # write to a .dd so GAMS can read it
     script("caps2dd.py", "--from", d / "results.gdx", "--to", fleet_dd, "--gams", args.gams)
     return fleet_dd
 
@@ -177,9 +173,7 @@ def rank(realisations, fleet_dd, work, settings, args, iteration):
                       "ens": s["o_ens_total"], "modelstat": int(s["o_modelstat"]),
                       "proof": proof}
 
-    # snakemake controls the pathway, one job per milestone. inside a milestone
-    # python runs the dispatches and expansions, so the realisations run side by
-    # side here, as threads in this one job
+    # the realisations run side by side, as threads in this milestone's job
     with ThreadPoolExecutor(max_workers=len(realisations)) as pool:
         return dict(pool.map(one, realisations.items()))
 
@@ -210,7 +204,7 @@ def main():
                     help="ENS share of each realisation's own demand")
     ap.add_argument("--max-iter", type=int, default=5)
     ap.add_argument("--gams-settings", required=True,
-                    help="text file, one GAMS setting per line (the rule writes it)")
+                    help="text file, one GAMS setting per line, written by the rule")
     ap.add_argument("--vre-parquet", required=True, help="capacity factors")
     ap.add_argument("--results-to", required=True, help="copy the final results.gdx here")
     ap.add_argument("--gams", required=True, help="GAMS system directory")
@@ -234,7 +228,7 @@ def main():
                                       zones, settings, args.gams, args.vre_parquet)
     say(f"realisations: {', '.join(realisations)}\n")
 
-    # check the solve dirs won't be too long for GAMS (see MAX_PATH)
+    # check the solve dirs won't be too long for GAMS, see MAX_PATH
     longest = max(len(str(work / f"iter{args.max_iter}" / n)) for n in [*realisations, "expansion"])
     if longest > MAX_PATH:
         sys.exit(f"solve directories would be up to {longest} characters long, over "
@@ -287,7 +281,7 @@ def main():
         w.writeheader()
         w.writerows(log)
 
-    # hand the final results.gdx to the workflow (the ledger reads it)
+    # hand the final results.gdx to the workflow, where the ledger reads it
     if final_dir is None:
         sys.exit("not converged: nothing delivered, so the pathway stops here")
     shutil.copy2(final_dir / "results.gdx", args.results_to)

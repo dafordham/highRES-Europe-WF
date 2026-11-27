@@ -19,7 +19,7 @@ horizon = pathlib.Path(p.horizonpath)
 work = horizon / "robust"
 
 # pathway_step.py reads the GAMS settings from this file, one per line.
-# Write next to robust.log, so it stays as a record of the run
+# written next to robust.log, so it stays as a record of the run
 settings_file = horizon / "gams_settings.txt"
 settings_file.write_text("\n".join(gams_settings(p, w)))
 
