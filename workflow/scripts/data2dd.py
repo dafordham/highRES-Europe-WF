@@ -41,7 +41,8 @@ params_to_write["gen"]["set"] = [
     "hydro_res",
     "uc_int",
     "uc_lin",
-    "quick"
+    "quick",
+    "sunset",  # [cl] no new build beyond plants under construction, see highres.gms
 ]
 params_to_write["gen"]["parameter"] = {}
 params_to_write["gen"]["parameter"]["all"] = [

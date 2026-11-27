@@ -1,94 +1,83 @@
-target: "capacity_ledger.csv"
-
-# [cl] CLIMATE-ROBUST PATHWAYS, the whole pathway with the robust loop, on fox, full
-# year. In the format of Shahzad and Guillermo's pathway_planning Snakefile:
-# their inputs step retires plant and sets each milestone's limits, the robust
-# loop solves the milestone, their ledger step carries what was built forward.
+# [cl] Climate-robust pathways on fox, full year. The pathway_planning
+# Snakefile runs the milestones: its input step retires plant and sets each
+# milestone's limits, the robust loop solves the milestone, and its ledger step
+# carries what was built to the next one.
 #
-# [cl] Launch from inside screen on a login node, and check the prompt changed:
+# [cl] Launch from a screen session on a login node, and check that the prompt
+# changed:
 #
 #   screen -S robust
 #   snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
 #     --executor slurm --default-resources slurm_account=ec85 runtime=12h \
 #     --keep-going --latency-wait 30 -j 20 -c 18 --rerun-triggers mtime
 #
-# [cl] -c 18 since snakemake caps every rule's threads at -c, so it has to be
-# at least robust.cores below
+# [cl] Each milestone's robust loop is one SLURM job, sized in the robust block.
+# Snakemake only waits. Follow a milestone in <milestone>/robust.log. If a job
+# or Snakemake dies, run the same command again: finished milestones are kept
+# and an unfinished one starts over.
 #
-# [cl] Every rule except the light local ones is a SLURM job, and each milestone's
-# robust loop is ONE job (rule run_robust_loop, sized in the robust block
-# below). Snakemake only waits here. Follow a milestone in
-# <milestone>/robust.log. If a job or Snakemake dies, rerun the same command:
-# finished milestones are kept, an unfinished one starts again.
+# [cl] About the command:
+# - -c must be at least robust.cores, because Snakemake caps every rule's
+#   threads at -c.
+# - runtime needs a unit. A plain number is read as seconds.
+# - Leave out mem_mb_per_cpu. It overrides each rule's own memory.
+# - --rerun-triggers mtime keeps a changed notebook from rebuilding the
+#   capacity factors.
+# - To run one milestone only, give its capacity_ledger.csv as an absolute
+#   path, right after snakemake.
 #
-# [cl] The target is each milestone's capacity ledger, so the analysis files
-# (results.db, parquet) are not built here: convert_results_db_parquet is a
-# local rule that declares 50 GB. To stop after one milestone, give its
-# capacity_ledger.csv as the FIRST argument, as an absolute path (the
-# Snakefile builds absolute output paths, and --rerun-triggers would swallow a
-# target placed after it). --rerun-triggers mtime stops their changed
-# build_vre_cf_grid notebook from forcing that rule to rerun.
+# [cl] Check the free disk first (dusage -p ec85). A robust milestone takes
+# about 2 GB, most of it in the solve folders under robust/.
 #
-# [cl] Give runtime WITH a unit. A plain number is read as SECONDS: runtime=720
-# gave a 12-minute limit (fox, 2026-10-16). No mem_mb_per_cpu: it overrides
-# each rule's own mem_mb (22 CPUs x 4000 gave a 50 GB rule 88 GB).
+# [cl] Files that are not in git: resources/gen_database.csv (built by
+# existing_fleet_gem.ipynb), resources/europe_demand_<esys>_<horizon>.csv,
+# resources/highres_technoeconomic_database.ods and
+# resources/highres_scenarios.xls.
 #
-# [cl] Check dusage -p ec85 before launching. A full-year milestone left about 4 GB.
-#
-# [cl] Needs two files that are not in git and come from them:
-# resources/gen_database.csv and resources/europe_demand_<esys>_<horizon>.csv,
-# and their version of highres_technoeconomic_database.ods (growth rates, the
-# Installed year column for transmission).
-#
-# [cl] One value per scenario list, so one pathway. Every list multiplies the
-# number of pathways.
+# [cl] Every scenario list and every tolerance multiplies the number of
+# pathways.
+
+# [cl] Each milestone's capacity ledger. The analysis files (results.db,
+# parquet) are not built here, their rule is local and needs about 50 GB.
+target: "capacity_ledger.csv"
 
 paths:
   gams: /fp/projects01/ec85/.bin/gams/gams54.1_linux_x64_64_sfx/  # slash at the end is required
   shared_input: shared_input
-  # [cl] MUST point at THIS project's GAMS submodule (branch: pathways). Pointing it
-  # at Article_Marianne silently solves the other project's model.
+  # [cl] Must be this checkout's GAMS submodule, or another model is solved.
   abs_shared_code: /fp/projects01/ec85/models/davidac/Article_pathways/highRES-Europe-WF/resources/highRES-Europe-GAMS/
   results: /fp/projects01/ec85/models/davidac/Article_pathways/work_fox_robust
 
-# [cl] The robust loop (rule run_robust_loop, workflow/scripts/pathway_step.py).
-# With enabled: false every milestone is one ordinary expansion (run_gams), as
-# in their workflow, which gives the deterministic pathway to compare against.
+# [cl] The robust loop. With enabled: false each milestone is one ordinary
+# expansion, the deterministic pathway to compare against.
 robust:
   enabled: true
-  # [cl] Realisations per milestone. Mock ones, scaled from the weather year, until
-  # C2E. A yaml list, see the file.
+  # [cl] The realisations for each milestone. Mock ones, scaled from the
+  # weather year, until the C2E climate data is in.
   realisations: config/realisations_zonal_test.yaml
-  # [cl] ENS share of each realisation's own demand. every value is its own
-  # pathway, in folder tol<value>. 1 = expand once on the worst and stop. not
-  # 0: the barrier always leaves a bit of ENS, so start at 0.001. two for now
-  # to test on the mock data, the full sweep (0.001 0.005 0.01 0.02 1) once
-  # the real data is in
+  # [cl] The largest ENS allowed, as a share of each realisation's own demand.
+  # Each value is its own pathway, in a folder tol<value>. 1 means expand once
+  # on the worst realisation and stop. 0 never clears, because the barrier
+  # always leaves a little ENS, so the smallest is 0.001. Two values for the
+  # mock data, the full sweep (0.001, 0.005, 0.01, 0.02, 1) with the real data.
   tolerances: [0.01, 1]
+  # [cl] The most expansions per milestone.
   max_iter: 5
-  # [cl] the milestone's one job. a rank runs the 3 dispatches at once with 6
-  # CPLEX threads each, so 18 cores. measured at full year with the
-  # cplex_options below (fox, 22-23 Oct, bench_threads/): dispatch ~7 min
-  # and 18 GB, expansion ~1 h and 21 GB. so ~1.5 h per milestone with one
-  # expansion, 3 x 18 GB at the peak, plus margin for real realisations
+  # [cl] One job per milestone. A rank runs its 3 dispatches at once with 6
+  # CPLEX threads each, so 18 cores. At full year a dispatch took about 7 min
+  # and 18 GB, an expansion about 1 h and 21 GB.
   cores: 18
   mem_mb: 80000
   runtime: "12h"
 
 parameters:
-  # [cl] developer keeps the shared input files their normal mode deletes as
-  # temporary. Otherwise a later milestone rebuilds them, and the newer files
-  # make every finished milestone rerun.
-  mode: [
-    "developer",
-  ]
+  # [cl] developer keeps the shared input files that the normal mode deletes.
+  # Otherwise a later milestone rebuilds them and every finished milestone
+  # reruns.
+  mode: ["developer"]
   # [cl] One weather year for every milestone, or one per milestone.
-  years: [
-    "2010",
-  ]
-  spatials: [
-    "region",
-  ]
+  years: ["2010"]
+  spatials: ["region"]
 
   windoff_floating: True
   power_system_scenario: ["BASE"]
@@ -96,12 +85,12 @@ parameters:
 
   planning_horizons: ["2030", "2035", "2040", "2045", "2050"]
 
-  # [cl] Year up to which existing capacity is taken for the first milestone
+  # [cl] The existing fleet is what runs in this year. Plants starting later
+  # are built at the first milestone.
   baseline_year: 2026
 
-  # [cl] Allowance (MW) per technology for the growth-rate ceiling, so a technology
-  # with little or no build history is not capped at zero growth. Anything not
-  # listed gets 0. Their values.
+  # [cl] Growth allowance in MW, so a technology with little build history is
+  # not stuck at zero growth. Technologies not listed get 0.
   gen_growth_seed_mw:
     Solar: 1000
     Windonshore: 1000
@@ -109,15 +98,9 @@ parameters:
     WindoffshoreFloat: 1000
     HydroRoR: 1000
 
-  # [cl] Growth rate scenario, the label of the growth rows in the spreadsheet
-  # (Baseline, EarlyAcc, LateAcc). Baseline only, the others are for their
-  # standalone pathway project (18 Nov)
+  # [cl] The label of the growth rows in the spreadsheet (Baseline, EarlyAcc,
+  # LateAcc).
   growth_rate_scenarios: ["Baseline"]
-
-  # [cl] Technologies that can't be built beyond their mandates (plants under
-  # construction). Existing plants still run (decided 18 Nov). Oil goes in once
-  # its rows are in the spreadsheet and BASE
-  gen_no_new: ["Coal", "NaturalgasCCGTnew"]
 
   # Options: "intensity", "budget"
   co2_target_type: "intensity"
@@ -129,13 +112,13 @@ parameters:
   solar_scenarios: ["low"]
   wind_scenarios: ["low"]
 
-  # [cl] Transmission scenarios, the Scenario column of transmission_allowed
-  # (FREE, TYNDP, TYNDP1.5X, TYNDP2X). Each is its own pathway
+  # [cl] Values of the Scenario column in transmission_allowed (FREE, TYNDP,
+  # TYNDP1.5X, TYNDP2X).
   transmission_scenarios: ["FREE", "TYNDP"]
 
   # Options: "OFF","TYNDP","USER"
-  # [cl] "TYNDP" applies the limits in the data, set by the scenario above.
-  # A plain string: a list reaches GAMS as ['TYNDP'] and then no limit applies
+  # [cl] TYNDP applies the limits of the scenario above. It must be a string:
+  # a list reaches GAMS as ['TYNDP'] and then no limit applies.
   trans_inv: "TYNDP"
 
   # Only used if trans_inv set to USER
@@ -162,126 +145,46 @@ parameters:
   cutoff_onwind: 0.1
   cutoff_offwind: 0.20
 
-  # [cl] Format is MM-DD, end date inclusive. Full year.
+  # [cl] MM-DD, end date included. Full year.
   date_range: ["01-01", "12-31"]
 
   EV: "OFF"
   EV_scenario: ["BASE"]
-  EV_flex_scenarios: [0]  # [cl] a wildcard in their Snakefile since 3a9c2ec
+  EV_flex_scenarios: [0]
   V2G: "OFF"
   EV_soc_max: 0.8
-  # [cl] Hourly minimum state of charge, 24 values, as in their config
+  # [cl] Minimum state of charge, one value per hour of the day.
   EV_soc_min: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.7, 0.2, 0.2, 0.2, 0.2,
                0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
 
-  # [cl] Full 28-zone set — MUST match config_ci.yaml. Changing this list invalidates
-  # intermediate_data/ and forces the two ~50 GB input rules to re-run, which the
-  # 18 GB laptop cannot do. Restrict local cost via date_range instead.
-  aggregated_regions: [
-    "AT",
-    "BE",
-    "BG",
-    "CH",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "ES",
-    "FI",
-    "FR",
-    "UK",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IT",
-    "LT",
-    "LU",
-    "LV",
-    "NL",
-    "NO",
-    "PL",
-    "PT",
-    "RO",
-    "SE",
-    "SI",
-    "SK",
-  ]
-  solar_clc : [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    23,
-    24,
-    25,
-    30,
-    31,
-    33,
-    34,
-    35,
-    36,
-    37,
-    38,
-    39,
-    40,
-    41,
-    42,
-    43,
-    44,
-  ]
-  onwind_clc_no_buffer : [
-    3,
-    4,
-    5,
-    7,
-    8,
-    9,
-    10,
-    11,
-    23,
-    24,
-    25,
-    34,
-    35,
-    36,
-    37,
-    38,
-    39,
-    40,
-    41,
-  ]
-  onwind_clc_buffer : {
-    1 : 1000,
-    2 : 1000,
-    6 : 5000,
-  }
-  windturbines : {
-    "onshore" : "Vestas_V112_3MW",
-    "offshore_bottom" : "NREL_ReferenceTurbine_2020ATB_15MW_offshore",
-    "offshore_float" : "NREL_ReferenceTurbine_2020ATB_15MW_offshore",
-  }
+  # [cl] The full 28-zone set. Changing it invalidates intermediate_data/ and
+  # reruns the two input rules that need about 50 GB.
+  aggregated_regions: ["AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE", "ES", "FI",
+                       "FR", "UK", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV",
+                       "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"]
+  solar_clc: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 23, 24, 25, 30, 31, 33, 34,
+              35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
+  onwind_clc_no_buffer: [3, 4, 5, 7, 8, 9, 10, 11, 23, 24, 25, 34, 35, 36, 37,
+                         38, 39, 40, 41]
+  onwind_clc_buffer: {1: 1000, 2: 1000, 6: 5000}
+  windturbines:
+    onshore: "Vestas_V112_3MW"
+    offshore_bottom: "NREL_ReferenceTurbine_2020ATB_15MW_offshore"
+    offshore_float: "NREL_ReferenceTurbine_2020ATB_15MW_offshore"
 
   wind_smooth: False
   windon_af: 0.95
   windoff_bottom_af: 0.95
   windoff_floating_af: 0.95
-  # [cl] read by build_vre_cf_grid once their GWA4 bias-correction commit is merged
+  # [cl] Read by build_vre_cf_grid once the bias-correction update is merged.
   solarpv_af: 0.9
 
 cplex_options:
   lpmethod: 4
   solutiontype: 2
-  # [cl] tested on fox 22-23 Oct (bench_threads/README.md). predual -1 is
-  # what makes it fast: dispatch 2.5 h -> 7 min, expansion 4 h -> 1 h.
-  # more threads were slower. crossover (solutiontype 1) took hours, so no
+  # [cl] predual -1 makes it fast: a dispatch went from 2.5 h to 7 min, an
+  # expansion from 4 h to 1 h. More threads were slower. Crossover
+  # (solutiontype 1) takes hours, so it stays off.
   threads: 6
   predual: -1
   BarOrder: 3

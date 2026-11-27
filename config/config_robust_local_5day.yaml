@@ -80,10 +80,6 @@ parameters:
   # standalone pathway project (18 Nov)
   growth_rate_scenarios: ["Baseline"]
 
-  # [cl] Technologies that can't be built beyond their mandates (plants under
-  # construction). Existing plants still run (decided 18 Nov). Oil goes in once
-  # its rows are in the spreadsheet and BASE
-  gen_no_new: ["Coal", "NaturalgasCCGTnew"]
 
   # Options: "intensity", "budget"
   co2_target_type: "intensity"
