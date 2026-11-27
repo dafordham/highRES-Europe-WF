@@ -1,0 +1,240 @@
+target: "results.db.compressed"
+
+paths:
+  gams: /opt/gams/gams50.5_linux_x64_64_sfx/  # slash at the end is required
+  shared_input: shared_input
+  abs_shared_code: /home/runner/work/highRES-Europe-WF/highRES-Europe-WF/resources/highRES-Europe-GAMS/
+  results: work
+
+parameters:
+  mode: [
+    "normal", 
+    # "developer", # Use this mode to run the model in developer mode
+  ]
+
+  c2e_data: True
+  base_land_year: 2010 # used to calculate the excluded area when c2e is used (for now)
+  c2e_cf_path: capacityfactors/future_ssp245/ # it should be located in shared_input
+
+  #Weather years either needs to be one for all horizon run or same number as planning_horizons entries
+  #to be run for different weather years for different planning_horizons.  
+  years: [
+    #"1995",
+    "2030", "2035", "2040", "2045", "2050",
+  ]
+  spatials: [
+    # "grid",
+    "region",
+    # "nuts2",
+  ]
+
+  windoff_floating: True
+  power_system_scenario: ["BASE"]
+  energy_system_scenario: ["BASE"]
+
+  # Planning years. limit the list to one year for snapshot run
+  planning_horizons: ["2030", "2035", "2040", "2045", "2050"]
+
+  # year to which exisiting capacity considered for first planning horizon
+  baseline_year: 2026
+
+  # Allowance (MW) per technology for the technical growth-rate ceiling,
+  # so a tech with little/no build history isn't permanently capped at zero growth.
+  # anything not listed here defaults to a seed of 0.
+  gen_growth_seed_mw:
+    Solar: 1000
+    Windonshore: 1000
+    Windoffshore: 1000
+    WindoffshoreFloat: 1000
+    HydroRoR: 1000
+
+  # Growth rate scenarios (need to be defined in technoeconomic db)
+  #growth_rate_scenarios: ["Baseline","EarlyAcc", "LateAcc"]
+  growth_rate_scenarios: ["Baseline"]
+
+  # Options: "intensity", "budget"
+  co2_target_type: "budget"
+  
+  # Options: "all"
+  co2_target_extent: "all"
+
+  # CO2 scenarios
+  #emission_scenarios: ["C1","C2", "C3"]
+  emission_scenarios: ["C1"]
+
+  # Solar exclusion scenarios
+  solar_scenarios: ["low"]
+  # Wind exclusion scenarios
+  wind_scenarios: ["low"]
+
+  # Define scenarios for tranmission expansion
+  # Options: "OFF","TYNDP","USER"
+  trans_inv: ["TYNDP"]
+  #transmission_scenarios: ["TYNDP", "TYNDP1.5X", "TYNDP2X", "FREE"]
+  transmission_scenarios: ["TYNDP"]
+  
+  
+  # Only used if trans_inv set to USER
+  trans_cap_lim: 20
+  
+  bias_correction: True
+
+  elevation_excl: False
+  onshore_slope_excl: True
+  include_rooftop: True
+
+  unit_commitment: "OFF"
+  frequency_response: "OFF"
+  store_uc: "OFF"
+
+  emis_price: 0
+  store_initial_level: 0.5
+  store_final_level: 0.5
+  hydro_res_initial_fill: 0.8
+  hydro_res_min: 0.5
+  pgen: 20.0
+
+  cutoff_solar: 0 #0.09
+  cutoff_onwind: 0 #0.1
+  cutoff_offwind: 0 #0.20
+  
+  date_range: ["01-01", "01-31"]
+
+  EV: "OFF"
+  EV_scenario: ["BASE"]
+  #EV_flex_scenarios: [0, 25, 50, 75]
+  EV_flex_scenarios: [0]
+  V2G: "OFF"
+  EV_soc_max: 0.8
+  EV_soc_min: [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.7,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+  ]
+
+  aggregated_regions: [
+    "AT",
+    # "BE",
+    # "BG",
+    # "CH",
+    "CZ",
+    # "DE",
+    # "DK",
+    # "EE",
+    # "ES",
+    # "FI",
+    # "FR",
+    # "UK",
+    # "GR",
+    # "HR",
+    "HU",
+    # "IE",
+    # "IT",
+    # "LT",
+    # "LU",
+    # "LV",
+    # "NL",
+    # "NO",
+    "PL",
+    # "PT",
+    # "RO",
+    # "SE",
+    # "SI",
+    # "SK",
+  ]
+  solar_clc : [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    23,
+    24,
+    25,
+    30,
+    31,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+  ]
+  onwind_clc_no_buffer : [
+    3,
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11,
+    23,
+    24,
+    25,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+  ]
+  onwind_clc_buffer : {
+    1 : 1000,
+    2 : 1000,
+    6 : 5000,
+  }
+  windturbines : {
+    "onshore" : "Vestas_V112_3MW",
+    "offshore_bottom" : "NREL_ReferenceTurbine_2020ATB_15MW_offshore",
+    "offshore_float" : "NREL_ReferenceTurbine_2020ATB_15MW_offshore",
+  }
+
+  wind_smooth: False
+  windon_af: 0.95
+  windoff_bottom_af: 0.95
+  windoff_floating_af: 0.95
+  solarpv_af: 0.9
+
+cplex_options:
+  lpmethod: 4
+  solutiontype: 2
+  threads: 6
+  predual: -1
+  BarOrder: 3
+  barepcomp: 1E-6

@@ -15,6 +15,10 @@ include_rooftop=config["parameters"]["include_rooftop"]
 
 inputyears = config["parameters"]["years"]
 
+base_land_year = config["parameters"]["base_land_year"]
+c2e_data = config["parameters"]["c2e_data"]
+c2e_cf_path = pathlib.Path(config["parameters"]["c2e_cf_path"])
+
 # TODO: make grid_regions work
 grid_regions = []
 aggregated_regions = config["parameters"]["aggregated_regions"]
@@ -277,8 +281,8 @@ rule build_vre_land_avail:
         corine=shared_input_path / "geodata/onshore/corine.tif",
         euroshape=rules.build_shapes.output.onshoreshape,
         eurooffshoreshape=rules.build_shapes.output.offshoreshape,
-        weatherdata=shared_input_path / "weatherdata/europe_{year}.nc",
-        cfdata=rules.build_vre_cf_grid.output.cf_file,
+        weatherdata=shared_input_path / "weatherdata/europe_{year}.nc" if not c2e_data else shared_input_path / f"weatherdata/europe_{base_land_year}.nc", 
+        cfdata=rules.build_vre_cf_grid.output.cf_file if not c2e_data else [],
     output:
         # FIXME the file indreg is only necessary when we run on grid cell
         # currently when we run with region, we create an empty file
@@ -338,7 +342,15 @@ rule build_vre_land_avail:
 
 rule build_vre_cf_inputs:
     input:
-        cf_file=rules.build_vre_cf_grid.output.cf_file,
+        cf_file= (
+            rules.build_vre_cf_grid.output.cf_file if not c2e_data 
+            else [
+                shared_input_path / c2e_cf_path / "PV_{year}.csv",
+                shared_input_path / c2e_cf_path / "Wind-power_{year}_SWT120_3600_onshore_True_density_corrected.csv",
+                shared_input_path / c2e_cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv",
+                shared_input_path / c2e_cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv" if windoff_floating else [],
+            ]
+        ),
         grid_areas=rules.build_vre_land_avail.output.grid_areas,
         rooftop_areas="resources/rooftop_pv_km2.csv",
     output:
@@ -378,6 +390,7 @@ rule build_vre_cf_inputs:
         date_range=date_range,
         include_rooftop=include_rooftop,
         windoff_floating=windoff_floating,
+        c2e_data=c2e_data,
     notebook:
         "notebooks/highRES-build_vre_cf_inputs.ipynb"
 
@@ -430,37 +443,67 @@ rule build_technoeconomic_inputs:
     script:
         "scripts/data2dd.py"
 
-
-rule build_hydro_capfac:
-    input:
-        eiahydrogen="resources/EIA_hydro_generation_1995_2000_2014.csv",
-        jrchydro="resources/jrc-hydro-power-plant-database.csv",
-        euroshape=rules.build_shapes.output.onshoreshape,
-        weatherdata=shared_input_path / "weatherdata/europe_{year}.nc",
-    output:
-        hydrororcapfac=(
-            sharedpath / "capacity-factors_hydro_{year}.csv"
-            if user_mode == "developer"
-            else temp(sharedpath / "capacity-factors_hydro_{year}.csv")
-        ),
-        hydroresinfl=(
-            sharedpath / "inflow_hydro-res_{year}.csv"
-            if user_mode == "developer"
-            else temp(sharedpath / "inflow_hydro-res_{year}.csv")
-        ),
-        areashydro=(
-            sharedpath / "hydro_ror_area.csv"
-            if user_mode == "developer"
-            else temp(sharedpath / "hydro_ror_area.csv")
-        ),
-    conda:
-        "envs/build_hydro_capfac.yml"
-    params:
-        sharedinputpath=shared_input_path,
-        aggregated_regions=aggregated_regions,
-        date_range=date_range,
-    notebook:
-        "notebooks/highRES_build_hydro.py.ipynb"
+if c2e_data:
+    rule build_hydro_capfac:
+        input:
+            techno_econ_db="resources/highres_technoeconomic_database.ods",
+            jrchydro="resources/jrc-hydro-power-plant-database.csv",
+            inflow_res=shared_input_path / c2e_cf_path / "hydro_inflow_{year}.csv",
+            inflow_ror=shared_input_path / c2e_cf_path / "hydro_ror_{year}.csv",
+        output:
+            hydrororcapfac=(
+                sharedpath / "capacity-factors_hydro_{year}.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "capacity-factors_hydro_{year}.csv")
+            ),
+            hydroresinfl=(
+                sharedpath / "inflow_hydro-res_{year}.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "inflow_hydro-res_{year}.csv")
+            ),
+            areashydro=(
+                sharedpath / "hydro_ror_area.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "hydro_ror_area.csv")
+            ),
+        conda:
+            "envs/build_hydro_capfac.yml"
+        params:
+            aggregated_regions=aggregated_regions,
+            date_range=date_range,
+        notebook:
+            "notebooks/highRES_build_hydro_c2e.py.ipynb"
+else:
+    rule build_hydro_capfac:
+        input:
+            eiahydrogen="resources/EIA_hydro_generation_1995_2000_2014.csv",
+            jrchydro="resources/jrc-hydro-power-plant-database.csv",
+            euroshape=rules.build_shapes.output.onshoreshape,
+            weatherdata=shared_input_path / "weatherdata/europe_{year}.nc",
+        output:
+            hydrororcapfac=(
+                sharedpath / "capacity-factors_hydro_{year}.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "capacity-factors_hydro_{year}.csv")
+            ),
+            hydroresinfl=(
+                sharedpath / "inflow_hydro-res_{year}.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "inflow_hydro-res_{year}.csv")
+            ),
+            areashydro=(
+                sharedpath / "hydro_ror_area.csv"
+                if user_mode == "developer"
+                else temp(sharedpath / "hydro_ror_area.csv")
+            ),
+        conda:
+            "envs/build_hydro_capfac.yml"
+        params:
+            sharedinputpath=shared_input_path,
+            aggregated_regions=aggregated_regions,
+            date_range=date_range,
+        notebook:
+            "notebooks/highRES_build_hydro.py.ipynb"
 
 
 def regionsonlyforgrid(wildcards):
