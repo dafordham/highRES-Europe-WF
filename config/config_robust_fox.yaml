@@ -1,4 +1,4 @@
-# Climate-robust pathways on fox.
+# Climate-robust pathways on a SLURM cluster.
 # Each milestone runs in three steps:
 # 1. inputs: retire old plants and set the milestone's limits
 # 2. robust loop: solve the milestone
@@ -9,10 +9,10 @@
 target: "capacity_ledger.csv"
 
 paths:
-  gams: /fp/projects01/ec85/.bin/gams/gams54.1_linux_x64_64_sfx/  # needs slash at the end
+  gams: /path/to/gams/  # needs slash at the end
   shared_input: shared_input
-  abs_shared_code: /fp/projects01/ec85/models/davidac/Article_pathways/highRES-Europe-WF/resources/highRES-Europe-GAMS/
-  results: /fp/projects01/ec85/models/davidac/Article_pathways/work_fox_robust
+  abs_shared_code: resources/highRES-Europe-GAMS/
+  results: work
 
 robust:
   enabled: true

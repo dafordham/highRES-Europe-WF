@@ -1,0 +1,7 @@
+# David's paths on fox. Give it after the main config:
+# --configfile config/config_robust_fox.yaml config/config_robust_fox_david.yaml
+
+paths:
+  gams: /fp/projects01/ec85/.bin/gams/gams54.1_linux_x64_64_sfx/
+  abs_shared_code: /fp/projects01/ec85/models/davidac/Article_pathways/highRES-Europe-WF/resources/highRES-Europe-GAMS/
+  results: /fp/projects01/ec85/models/davidac/Article_pathways/work_fox_robust

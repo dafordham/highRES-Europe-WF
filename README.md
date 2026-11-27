@@ -68,6 +68,10 @@ milestone is one ordinary expansion, the single-weather-year pathway to compare
 against. The loop is in `workflow/scripts/pathway_step.py`, an example config
 in `config/config_robust_fox.yaml`.
 
+The realisations in `config/realisations_zonal_test.yaml` are stand-ins until
+the climate data comes in: `make_realisation.py` scales the 2010 weather and
+demand.
+
 ### Inputs not in the data package
 
 Put these in `resources/`:
@@ -93,6 +97,9 @@ snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
   --keep-going --latency-wait 30 -j 20 -c 18 --rerun-triggers mtime
 ```
 
+- Set the `paths:` block for your machine, or put it in a second config file
+  given after the first (`--configfile config/config_robust_fox.yaml
+  my_paths.yaml`).
 - `-c` must be at least `robust.cores`, because Snakemake caps every rule's
   threads at `-c`.
 - Give `runtime` a unit (`12h`). A plain number is read as seconds.
