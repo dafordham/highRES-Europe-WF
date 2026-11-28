@@ -18,6 +18,7 @@ inputyears = config["parameters"]["years"]
 base_land_year = config["parameters"]["base_land_year"]
 c2e_data = config["parameters"]["c2e_data"]
 c2e_cf_path = pathlib.Path(config["parameters"]["c2e_cf_path"])
+c2e_dem_path = pathlib.Path(config["parameters"]["c2e_dem_path"])
 
 # TODO: make grid_regions work
 grid_regions = []
@@ -414,7 +415,11 @@ rule build_technoeconomic_inputs:
         "resources/zones.csv",
         "resources/highres_scenarios.xls",
         "resources/highres_technoeconomic_database.ods",
-        europedemandcsvlocation="resources/europe_demand_{esys_scenario}_{horizon}.csv",
+        europedemandcsvlocation=(
+            shared_input_path / "resources/europe_demand_{esys_scenario}_{horizon}.csv" if not c2e_data 
+            else 
+                shared_input_path / c2e_dem_path / "demand_GWh_linear_MY{horizon}_WY{year}.csv"
+        ),
         co2_targets_db="resources/europe_co2_targets.csv",
         vre_connection_dists=rules.build_vre_cf_inputs.output.vre_connection_dists,
         data2dd="workflow/scripts/data2dd_funcs.py",
@@ -440,6 +445,7 @@ rule build_technoeconomic_inputs:
         baseline_year=config["parameters"]["baseline_year"],
         growth_seed=config["parameters"]["gen_growth_seed_mw"],
         trans_cap_scenario=lambda wildcards: wildcards.transmission_scenario,
+        c2e_data=c2e_data,
     script:
         "scripts/data2dd.py"
 

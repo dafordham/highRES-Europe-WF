@@ -1036,6 +1036,7 @@ def euro_demand2dd(
     scen_db,
     esys_scen,
     yr,
+    c2e_data,
 ):
     d = pd.read_csv(europedemandcsvlocation)
 
@@ -1045,6 +1046,8 @@ def euro_demand2dd(
         d["datetime"] = pd.to_datetime(d["datetime"], format="%Y-%m-%d %H:%M:%S")
 
     d = d.set_index("datetime")
+    if c2e_data:
+        d = d*1000 # convert to MWh
 
     d = d.loc[:, d.columns.isin(aggregated_regions)]
 
