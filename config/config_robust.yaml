@@ -14,14 +14,16 @@ parameters:
 
   c2e_data: True
   base_land_year: 2010 # used to calculate the excluded area when c2e is used (for now)
-  c2e_cf_path: c2e_data/capacityfactors/future_ssp245/
-  c2e_dem_path: c2e_data/demand_profiles/
+  c2e_cf_path: shared_input/c2e_data/capacityfactors/
+  c2e_dem_path: shared_input/c2e_data/demand_profiles/
+  c2e_member: "A"
   # c2e_dem_elec_scenarios: ["linear", "fast", "slow"]
 
   #Weather years either needs to be one for all horizon run or same number as planning_horizons entries
   #to be run for different weather years for different planning_horizons.  
   years: [
     #"1995",
+    # "2010",
     "2030", "2035", "2040", "2045", "2050",
   ]
   spatials: [
