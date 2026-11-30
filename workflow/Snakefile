@@ -162,7 +162,7 @@ modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}" / pathwaypat
 # tol<value> inside it
 electrifications = []
 if c2e_data:
-    electrifications = config["parameters"]["c2e_dem_elec_scenarios"]
+    electrifications = config["parameters"].get("c2e_dem_elec_scenarios", ["linear"])
     modelpath = modelpath / "{electrification}"
 robust = config.get("robust", {})
 robust_on = robust.get("enabled", False)
