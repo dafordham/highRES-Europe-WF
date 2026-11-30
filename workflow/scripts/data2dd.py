@@ -156,6 +156,7 @@ for yr in years:
         scen_db,
         esys_scen,
         yr,
+        snakemake.params.c2e_data,
     )
 
 if snakemake.input.prior_ledger:
