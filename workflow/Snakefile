@@ -321,8 +321,7 @@ rule build_vre_land_avail:
         euroshape=rules.build_shapes.output.onshoreshape,
         eurooffshoreshape=rules.build_shapes.output.offshoreshape,
         weatherdata=shared_input_path / "weatherdata/europe_{year}.nc" if not c2e_data else shared_input_path / f"weatherdata/europe_{base_land_year}.nc", 
-        # with C2E, the CF cutoffs come from the base land year's ERA5 CF grid
-        cfdata=rules.build_vre_cf_grid.output.cf_file if not c2e_data else f"intermediate_data/{{spatial}}/weather/europe_cf_{base_land_year}.nc",
+        cfdata=rules.build_vre_cf_grid.output.cf_file if not c2e_data else [],
     output:
         # FIXME the file indreg is only necessary when we run on grid cell
         # currently when we run with region, we create an empty file

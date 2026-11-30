@@ -108,9 +108,10 @@ parameters:
   hydro_res_min: 0.5
   pgen: 20.0
 
-  cutoff_solar: 0.09
-  cutoff_onwind: 0.1
-  cutoff_offwind: 0.20
+  # 0 with C2E: the cutoffs are already in the C2E capacity factors
+  cutoff_solar: 0
+  cutoff_onwind: 0
+  cutoff_offwind: 0
 
   # MM-DD, end date included.
   date_range: ["01-01", "12-31"]
