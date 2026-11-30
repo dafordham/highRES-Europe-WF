@@ -13,21 +13,12 @@ paths:
   shared_input: shared_input
   abs_shared_code: resources/highRES-Europe-GAMS/
   results: work
-  # C2E climate data, the folder with capacity_factor_profiles/ and
-  # demand_profiles/
-  c2e: /path/to/c2e/
 
 robust:
   enabled: true
   # The realisations: C2E weather years relative to the milestone, from -4
   # to 4. [0] is one realisation per milestone.
   weather_years: [-4, -3, -2, -1, 0, 1, 2, 3, 4]
-  # C2E electrification speed: slow, linear or fast. Each value is its own
-  # pathway, in folder <speed>.
-  electrification: [linear]
-  # C2E wind turbine, for onshore and offshore: SWT120_3600, SWT142_3150 or
-  # E-126_7580.
-  turbine: SWT120_3600
   # ENS tolerance, as a share of each realisation's annual demand. Each value
   # is its own pathway. After the first expansion the loop stops once every
   # realisation is under it. Don't set to zero!
@@ -44,7 +35,22 @@ parameters:
   # doesn't make finished ones rerun. Needed because each milestone is a
   # separate SLURM job.
   mode: ["developer"]
-  years: ["2010"]
+  # The weather year of each milestone's own inputs: the milestone year.
+  years: ["2030", "2035", "2040", "2045", "2050"]
+  # C2E climate data (rules build_vre_cf_inputs, build_hydro_capfac and the
+  # demand in build_technoeconomic_inputs). Land availability and the CF
+  # cutoffs stay on the ERA5 weather of base_land_year.
+  c2e_data: True
+  base_land_year: 2010
+  c2e_cf_path: /path/to/c2e/capacity_factor_profiles/
+  c2e_dem_path: /path/to/c2e/demand_profiles/
+  # historical member, used for weather years before 2015
+  c2e_member: "A"
+  # SWT120_3600, SWT142_3150 or E-126_7580
+  c2e_turbine_onshore: SWT120_3600
+  c2e_turbine_offshore: SWT120_3600
+  # slow, linear or fast. Each value is its own pathway, in folder <speed>.
+  c2e_dem_elec_scenarios: ["linear"]
   spatials: ["region"]
 
   windoff_floating: True

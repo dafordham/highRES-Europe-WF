@@ -24,7 +24,6 @@ paths:
   # Short: GAMS fails on solve directories longer than about 212 characters
   # [cl] (with Baseline and the ev_flex level, work_local_5day_robust gave 215)
   results: work_local
-  c2e: ../c2e/
 
 # The robust loop (rule run_robust_loop, workflow/scripts/pathway_step.py).
 # With enabled: false every milestone is one ordinary expansion (run_gams), as
@@ -33,9 +32,6 @@ robust:
   enabled: true
   # C2E weather years relative to the milestone, from -4 to 4.
   weather_years: [-1, 0, 1]
-  # slow, linear or fast. Each value is its own pathway.
-  electrification: [linear]
-  turbine: SWT120_3600
   # ENS share of each realisation's own demand. Every value is its own
   # pathway, in folder tol<value>. 1 = expand once on the worst and stop
   tolerances: [0.02, 1]
@@ -54,9 +50,22 @@ parameters:
     "developer",
   ]
   # One weather year for every milestone, or one per milestone.
-  years: [
-    "2010",
-  ]
+  # The weather year of each milestone's own inputs: the milestone year.
+  years: ["2030", "2035", "2040", "2045", "2050"]
+  # C2E climate data (rules build_vre_cf_inputs, build_hydro_capfac and the
+  # demand in build_technoeconomic_inputs). Land availability and the CF
+  # cutoffs stay on the ERA5 weather of base_land_year.
+  c2e_data: True
+  base_land_year: 2010
+  c2e_cf_path: ../c2e/capacity_factor_profiles/
+  c2e_dem_path: ../c2e/demand_profiles/
+  # historical member, used for weather years before 2015
+  c2e_member: "A"
+  # SWT120_3600, SWT142_3150 or E-126_7580
+  c2e_turbine_onshore: SWT120_3600
+  c2e_turbine_offshore: SWT120_3600
+  # slow, linear or fast. Each value is its own pathway, in folder <speed>.
+  c2e_dem_elec_scenarios: ["linear"]
   spatials: [
     "region",
   ]

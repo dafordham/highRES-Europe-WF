@@ -167,9 +167,11 @@ if c2e_data:
 robust = config.get("robust", {})
 robust_on = robust.get("enabled", False)
 tolerances = []
+realisation_years = []
 if robust_on:
     tolerances = [str(t) for t in robust["tolerances"]]
     modelpath = modelpath / "tol{tolerance}"
+    realisation_years = [str(int(h) + o) for h in planning_horizons for o in robust["weather_years"]]
 
 sharedpath=resultspath / "{year}_{spatial}_{solar_scenario}_{wind_scenario}" # added solar and wind scenarios for wildcards
 # with C2E, land availability comes from the base land year's weather only, so
@@ -180,7 +182,7 @@ if c2e_data:
 horizonpath=modelpath / "{horizon}_{year}"
 wildcard_constraints:
     horizon="|".join(planning_horizons),
-    year="|".join(sorted(set(years))),
+    year="|".join(sorted(set(years) | set(realisation_years))),
     psys_scenario="[^/]+",
     esys_scenario="[^/]+",
     spatial="[^/]+",
@@ -221,11 +223,11 @@ localrules:
 
 # pathways
 # Fill in the speeds and tolerances first, then the scenarios as usual.
-all_targets = horizonpath / config["target"]
+all_targets = str(horizonpath / config["target"])
 if electrifications:
-    all_targets = expand(str(all_targets), electrification=electrifications, allow_missing=True)
+    all_targets = expand(all_targets, electrification=electrifications, allow_missing=True)
 if tolerances:
-    all_targets = expand(str(all_targets), tolerance=tolerances, allow_missing=True)
+    all_targets = expand(all_targets, tolerance=tolerances, allow_missing=True)
 
 rule all:
     input:
@@ -854,20 +856,24 @@ if robust_on:
 
     ruleorder: run_robust_loop > run_gams
 
+    # A realisation is the milestone's input set for one C2E weather year,
+    # built by the usual rules in folder <milestone>_<weather year>.
+    def realisation_inputs(wildcards):
+        w = dict(wildcards.items())
+        return [
+            str(horizonpath / "inputs.finished").format(**{**w, "year": str(int(wildcards.horizon) + o)})
+            for o in robust["weather_years"]
+        ]
+
     rule run_robust_loop:
         input:
             gams_inputs,
+            realisations=realisation_inputs,
         params:
             **gams_params,
             horizonpath=lambda wildcards, output: str(pathlib.Path(output.modelresults).parent),
             tolerance=lambda wildcards: float(wildcards.tolerance),
             max_iter=robust["max_iter"],
-            c2e=config["paths"]["c2e"],
-            weather_years=robust["weather_years"],
-            turbine=robust["turbine"],
-            af={"Windonshore": windon_af, "Windoffshore": windoff_bottom_af,
-                "WindoffshoreFloat": windoff_floating_af},
-            date_range=date_range,
             scriptsdir=pathlib.Path(workflow.basedir) / "scripts",
         # One job for the whole milestone. The dispatches of a rank run at
         # the same time, so cores = realisations x CPLEX threads.

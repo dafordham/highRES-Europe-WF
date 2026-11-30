@@ -18,15 +18,12 @@ minimum: if it's under the tolerance, then that's enough to say it clears.
 
 the work dir is emptied at the start, so a rerun redoes the whole milestone.
 
-the realisations are C2E weather years around the milestone, see
-c2e_realisation.py.
+a realisation is the milestone's input set for one C2E weather year, built by
+the workflow in a folder <milestone>_<weather year>.
 
 Usage:
     python3 pathway_step.py --model-dir <milestone dir> --work <output dir> \
-        --c2e <C2E dir> --milestone 2030 --weather-years=-4,-3,...,4 \
-        --electrification linear --turbine SWT120_3600 \
-        --af Windonshore=0.95,... --date-range 01-01 12-31 \
-        --tolerance 0.01 --gams-settings <txt> \
+        --realisations <dir> <dir> ... --tolerance 0.01 --gams-settings <txt> \
         --results-to <results.gdx> --gams <GAMS dir> --code <highres.gms dir> \
         [--max-iter 5]
     normally run_robust_loop.py fills all of these in
@@ -41,7 +38,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import c2e_realisation
 from caps2dd import read_gdx
 
 HERE = Path(__file__).resolve().parent
@@ -131,27 +127,15 @@ def judge(s, what, path, dispatch=False):
              f"{path / 'highres.lst'}.")
 
 
-def build_realisations(args, settings, work):
-    """an input dir per C2E weather year: the milestone's inputs with that
-    year's demand and solar and wind written over them"""
-    weather_yr = setting(settings, "weather_yr", "2010")
-    dem_yr = setting(settings, "dem_yr", weather_yr)
-    esys = setting(settings, "esys_scen", "BASE")
-    af = {t: float(f) for t, f in (item.split("=") for item in args.af.split(","))}
-    out, kept = {}, []
-    for offset in args.weather_years.split(","):
-        year = args.milestone + int(offset)
-        d = work / "realisations" / f"wy{year}"
-        copy_inputs(args.model_dir, d)
-        kept = c2e_realisation.write(
-            d, args.c2e, args.milestone, year, args.electrification,
-            args.turbine, af,
-            args.date_range, f"{esys}_demand_{dem_yr}.dd",
-            f"vre_{weather_yr}_.gdx", args.gams)
-        out[f"wy{year}"] = d
-    if kept:
-        say(f"not in C2E, kept from the milestone: {', '.join(kept)}")
-    return out
+def year_of(d):
+    """weather year of a realisation folder, named <milestone>_<weather year>"""
+    return Path(d).name.split("_")[1]
+
+
+def for_year(settings, d):
+    """the GAMS settings with the weather and demand year of realisation d"""
+    keep = [x for x in settings if not x.startswith(("--weather_yr=", "--dem_yr="))]
+    return keep + [f"--weather_yr={year_of(d)}", f"--dem_yr={year_of(d)}"]
 
 
 def start_fleet(args, settings, work):
@@ -174,7 +158,7 @@ def rank(realisations, fleet_dd, work, settings, args, iteration):
         d = work / f"iter{iteration}" / name
         copy_inputs(src, d)
         shutil.copy2(fleet_dd, d / "fixed_caps.dd")
-        s, wall = solve(d, ["--ens_obj=ON", "--fix_fleet=fixed_caps"], settings, args)
+        s, wall = solve(d, ["--ens_obj=ON", "--fix_fleet=fixed_caps"], for_year(settings, src), args)
         proof = judge(s, f"iteration {iteration}, {name}", d, dispatch=True)
         return name, {"dir": d, "src": src, "wall": wall, "share": s["o_ens_share"],
                       "ens": s["o_ens_total"], "modelstat": int(s["o_modelstat"]),
@@ -191,7 +175,7 @@ def expand(worst, fleet_dd, work, settings, args, iteration):
     d = work / f"iter{iteration}" / "expansion"
     copy_inputs(worst["src"], d)
     shutil.copy2(fleet_dd, d / "fixed_caps.dd")
-    s, wall = solve(d, ["--fleet_floor=fixed_caps"], settings, args)
+    s, wall = solve(d, ["--fleet_floor=fixed_caps"], for_year(settings, worst["src"]), args)
     judge(s, f"iteration {iteration}, expansion", d)
     new_dd = work / f"iter{iteration}" / "fleet_after.dd"
     script("caps2dd.py", "--from", d / "results.gdx", "--to", new_dd, "--gams", args.gams)
@@ -205,16 +189,8 @@ def main():
                     help="the milestone's built model directory")
     ap.add_argument("--work", required=True, type=Path,
                     help="output directory, emptied at the start")
-    ap.add_argument("--c2e", required=True, type=Path, help="C2E data directory")
-    ap.add_argument("--milestone", required=True, type=int, help="milestone year")
-    ap.add_argument("--weather-years", required=True,
-                    help="C2E weather years relative to the milestone, comma "
-                         "separated. Give it as --weather-years=-4,...")
-    ap.add_argument("--electrification", required=True, help="slow, linear or fast")
-    ap.add_argument("--turbine", required=True, help="C2E wind turbine, e.g. SWT120_3600")
-    ap.add_argument("--af", required=True,
-                    help="availability factors, e.g. Windonshore=0.95,Windoffshore=0.95")
-    ap.add_argument("--date-range", required=True, nargs=2, help="MM-DD MM-DD")
+    ap.add_argument("--realisations", required=True, nargs="+", type=Path,
+                    help="input folders of the realisations, <milestone>_<weather year>")
     ap.add_argument("--tolerance", required=True, type=float,
                     help="ENS share of each realisation's own demand")
     ap.add_argument("--max-iter", type=int, default=5)
@@ -237,7 +213,7 @@ def main():
 
     say(f"milestone {args.model_dir}, tolerance {args.tolerance:.1%}")
     fleet_dd = start_fleet(args, settings, work)
-    realisations = build_realisations(args, settings, work)
+    realisations = {f"wy{year_of(d)}": d for d in args.realisations}
     say(f"realisations: {', '.join(realisations)}\n")
 
     # check the solve dirs won't be too long for GAMS, see MAX_PATH
