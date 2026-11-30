@@ -63,20 +63,22 @@ solved by a loop instead of one least-cost expansion:
    is within the tolerance.
 
 The first expansion always happens. Each value in `robust.tolerances` is a
-separate pathway, in a folder `tol<value>`, inside a folder for each
-electrification speed in `robust.electrification`. With `robust.enabled: false`
-the workflow is unchanged: each milestone is one ordinary expansion on the
-weather year in `parameters.years`. The loop is in
-`workflow/scripts/pathway_step.py`, an example config in
+separate pathway, in a folder `tol<value>`. With `robust.enabled: false` each
+milestone is one ordinary expansion on the weather year in `parameters.years`.
+The loop is in `workflow/scripts/pathway_step.py`, an example config in
 `config/config_robust_fox.yaml`.
 
 The realisations are weather years of the C2E climate data (one SSP2-4.5 run),
 set in `robust.weather_years` relative to the milestone: by default the
-milestone year and four years either side. `c2e_realisation.py` writes each
-year's demand and its solar and wind capacity factors over a copy of the
-milestone's inputs, with the config's wind availability factors. Hydro,
-run-of-river and Luxembourg, which C2E does not cover, keep the data of the
-weather year in `parameters.years`.
+milestone year and four years either side. A realisation is the milestone's
+input set for one weather year, built by the usual rules in a folder
+`<milestone>_<weather year>`.
+
+With `parameters.c2e_data: True` the solar, wind, hydro and demand inputs come
+from C2E instead of ERA5: rules `build_vre_cf_inputs`, `build_hydro_capfac`
+and the demand in `build_technoeconomic_inputs`. Land availability and the CF
+cutoffs stay on the ERA5 weather of `base_land_year`. Each electrification
+speed in `c2e_dem_elec_scenarios` is a separate pathway, in a folder `<speed>`.
 
 ### Inputs not in the data package
 
@@ -92,8 +94,8 @@ Put these in `resources/`:
   `OilOCGT` in BASE
 - `europe_demand_<esys>_<horizon>.csv` for each milestone
 
-The C2E data goes in the folder set in `paths.c2e`, with its
-`capacity_factor_profiles/` and `demand_profiles/` folders as delivered.
+The C2E data keeps its folders as delivered: `c2e_cf_path` points at
+`capacity_factor_profiles/`, `c2e_dem_path` at `demand_profiles/`.
 
 ### Running on a SLURM cluster
 
