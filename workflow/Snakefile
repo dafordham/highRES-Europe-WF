@@ -172,6 +172,11 @@ if robust_on:
     modelpath = modelpath / "tol{tolerance}"
 
 sharedpath=resultspath / "{year}_{spatial}_{solar_scenario}_{wind_scenario}" # added solar and wind scenarios for wildcards
+# with C2E, land availability comes from the base land year's weather only, so
+# it is built once instead of once per weather year
+landpath = sharedpath
+if c2e_data:
+    landpath = resultspath / f"{base_land_year}_{{spatial}}_{{solar_scenario}}_{{wind_scenario}}"
 horizonpath=modelpath / "{horizon}_{year}"
 wildcard_constraints:
     horizon="|".join(planning_horizons),
@@ -320,39 +325,39 @@ rule build_vre_land_avail:
         # to an extra rule and have an input function conditional on the
         # wildcard spatial for that rule
         cf_exclusion_solar=(
-            sharedpath / "cf_exclusion_solar.tif"
+            landpath / "cf_exclusion_solar.tif"
             if user_mode == "developer" and cutoff_values["solar"] > 0.
-            else temp(sharedpath / "cf_exclusion_solar.tif")
+            else temp(landpath / "cf_exclusion_solar.tif")
             if cutoff_values["solar"] > 0.
             else []
         ),
         cf_exclusion_windon=(
-            sharedpath / "cf_exclusion_windon.tif"
+            landpath / "cf_exclusion_windon.tif"
             if user_mode == "developer" and cutoff_values["onwind"] > 0.
-            else temp(sharedpath / "cf_exclusion_windon.tif")
+            else temp(landpath / "cf_exclusion_windon.tif")
             if cutoff_values["onwind"] > 0.
             else []
         ),
         cf_exclusion_windoff=(
-            sharedpath / "cf_exclusion_windoff.tif"
+            landpath / "cf_exclusion_windoff.tif"
             if user_mode == "developer" and cutoff_values["offwind"] > 0.
-            else temp(sharedpath / "cf_exclusion_windoff.tif")
+            else temp(landpath / "cf_exclusion_windoff.tif")
             if cutoff_values["offwind"] > 0.
             else []
         ),
         cf_exclusion_windoff_floating=(
-            sharedpath / "cf_exclusion_windoff_floating.tif"
+            landpath / "cf_exclusion_windoff_floating.tif"
             if user_mode == "developer" and windoff_floating and cutoff_values["offwind"] > 0.
-            else temp(sharedpath / "cf_exclusion_windoff_floating.tif")
+            else temp(landpath / "cf_exclusion_windoff_floating.tif")
             if windoff_floating and cutoff_values["offwind"] > 0.
             else []
         ),
         indreg=(
-            sharedpath / "indices_region.csv"
+            landpath / "indices_region.csv"
             if user_mode == "developer"
-            else temp(sharedpath / "indices_region.csv")
+            else temp(landpath / "indices_region.csv")
         ),
-        grid_areas=sharedpath / "grid_areas.csv",
+        grid_areas=landpath / "grid_areas.csv",
     resources:
         mem_mb=50000,  # TODO: Find out how much this rule needs,
         # should be constant (regional/grid)
