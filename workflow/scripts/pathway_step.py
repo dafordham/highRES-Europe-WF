@@ -10,8 +10,6 @@ run_robust_loop in one SLURM job per milestone
    can't go below what earlier expansions built
 4. rank again. Stop once every realisation's ENS share is within the
    tolerance, otherwise back to 3. Tolerance 1 = expand once on the worst
-
-The work dir is emptied at the start, so a rerun redoes the milestone.
 """
 
 import argparse
