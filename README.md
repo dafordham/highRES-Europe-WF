@@ -72,7 +72,7 @@ The realisations are weather years of the C2E climate data (one SSP2-4.5 run),
 set in `robust.weather_years` relative to the milestone: by default the
 milestone year and four years either side. A realisation is the milestone's
 input set for one weather year, built by the usual rules in a folder
-`<milestone>_<weather year>`.
+`<milestone>_<weather year>`. The loop needs `parameters.c2e_data: True`.
 
 With `parameters.c2e_data: True` the solar, wind, hydro and demand inputs come
 from C2E instead of ERA5: rules `build_vre_cf_inputs`, `build_hydro_capfac`
@@ -92,7 +92,7 @@ Put these in `resources/`:
   construction)
 - `highres_scenarios.xls`, with `Coal`, `NaturalgasCCGTnew`, `OilCCGT` and
   `OilOCGT` in BASE
-- `europe_demand_<esys>_<horizon>.csv` for each milestone
+- `europe_demand_<esys>_<horizon>.csv` for each milestone, for runs without C2E
 
 The C2E data keeps its folders as delivered: `c2e_cf_path` points at
 `capacity_factor_profiles/`, `c2e_dem_path` at `demand_profiles/`.
