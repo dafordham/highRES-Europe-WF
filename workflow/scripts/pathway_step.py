@@ -73,14 +73,6 @@ def script(name, *args):
         sys.exit(f"{name} failed:\n{r.stdout.decode()}\n{r.stderr.decode()}")
 
 
-def setting(settings, name, default):
-    """value of one --name=value GAMS setting"""
-    for s in settings:
-        if s.startswith(f"--{name}="):
-            return s.split("=", 1)[1]
-    return default
-
-
 def copy_inputs(src, dst):
     """copy a milestone's input files into a solve dir"""
     dst.mkdir(parents=True, exist_ok=True)
