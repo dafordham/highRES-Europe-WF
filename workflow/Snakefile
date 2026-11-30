@@ -148,14 +148,16 @@ pathwaypath = "{solar_scenario}_{wind_scenario}_{transmission_scenario}_{emissio
 modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}" / pathwaypath
 
 # pathways
-# with the robust loop on, every value in robust.tolerances is its own
-# pathway, in its own folder tol<value>
+# with the robust loop on, every electrification speed and every value in
+# robust.tolerances is its own pathway, in folders <speed>/tol<value>
 robust = config.get("robust", {})
 robust_on = robust.get("enabled", False)
 tolerances = []
+electrifications = []
 if robust_on:
     tolerances = [str(t) for t in robust["tolerances"]]
-    modelpath = modelpath / "tol{tolerance}"
+    electrifications = robust["electrification"]
+    modelpath = modelpath / "{electrification}" / "tol{tolerance}"
 
 sharedpath=resultspath / "{year}_{spatial}_{solar_scenario}_{wind_scenario}" # added solar and wind scenarios for wildcards
 horizonpath=modelpath / "{horizon}_{year}"
@@ -172,6 +174,7 @@ wildcard_constraints:
     growth_scenario="[^/]+",
     ev_flex_scenario="[^/]+",
     tolerance="[0-9.]+",  # pathways
+    electrification="[a-z]+",  # pathways
 
 localrules:
     all,
@@ -200,10 +203,11 @@ localrules:
 
 
 # pathways
-# Fill in the tolerances first, then the scenarios as usual.
+# Fill in the speeds and tolerances first, then the scenarios as usual.
 all_targets = horizonpath / config["target"]
-if tolerances:
-    all_targets = expand(str(all_targets), tolerance=tolerances, allow_missing=True)
+if robust_on:
+    all_targets = expand(str(all_targets), electrification=electrifications,
+                         tolerance=tolerances, allow_missing=True)
 
 rule all:
     input:
@@ -756,14 +760,17 @@ if robust_on:
     rule run_robust_loop:
         input:
             gams_inputs,
-            realisations=robust["realisations"],
-            vre_parquet=sharedpath / "vre_{year}_.parquet",
         params:
             **gams_params,
             horizonpath=lambda wildcards, output: str(pathlib.Path(output.modelresults).parent),
             tolerance=lambda wildcards: float(wildcards.tolerance),
             max_iter=robust["max_iter"],
-            zones=aggregated_regions,
+            c2e=config["paths"]["c2e"],
+            weather_years=robust["weather_years"],
+            turbine=robust["turbine"],
+            af={"Windonshore": windon_af, "Windoffshore": windoff_bottom_af,
+                "WindoffshoreFloat": windoff_floating_af},
+            date_range=date_range,
             scriptsdir=pathlib.Path(workflow.basedir) / "scripts",
         # One job for the whole milestone. The dispatches of a rank run at
         # the same time, so cores = realisations x CPLEX threads.

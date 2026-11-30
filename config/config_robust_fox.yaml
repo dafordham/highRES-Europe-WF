@@ -13,10 +13,21 @@ paths:
   shared_input: shared_input
   abs_shared_code: resources/highRES-Europe-GAMS/
   results: work
+  # C2E climate data, the folder with capacity_factor_profiles/ and
+  # demand_profiles/
+  c2e: /path/to/c2e/
 
 robust:
   enabled: true
-  realisations: config/realisations_zonal_test.yaml
+  # The realisations: C2E weather years relative to the milestone, from -4
+  # to 4. [0] is one realisation per milestone.
+  weather_years: [-4, -3, -2, -1, 0, 1, 2, 3, 4]
+  # C2E electrification speed: slow, linear or fast. Each value is its own
+  # pathway, in folder <speed>.
+  electrification: [linear]
+  # C2E wind turbine, for onshore and offshore: SWT120_3600, SWT142_3150 or
+  # E-126_7580.
+  turbine: SWT120_3600
   # ENS tolerance, as a share of each realisation's annual demand. Each value
   # is its own pathway. After the first expansion the loop stops once every
   # realisation is under it. Don't set to zero!
@@ -24,8 +35,8 @@ robust:
   # The most ranks per milestone.
   max_iter: 5
   # The SLURM job of one milestone. cores = realisations x CPLEX threads.
-  cores: 18
-  mem_mb: 80000
+  cores: 54
+  mem_mb: 180000
   runtime: "12h"
 
 parameters:

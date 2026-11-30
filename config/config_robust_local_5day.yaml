@@ -24,15 +24,18 @@ paths:
   # Short: GAMS fails on solve directories longer than about 212 characters
   # [cl] (with Baseline and the ev_flex level, work_local_5day_robust gave 215)
   results: work_local
+  c2e: ../c2e/
 
 # The robust loop (rule run_robust_loop, workflow/scripts/pathway_step.py).
 # With enabled: false every milestone is one ordinary expansion (run_gams), as
 # in their workflow, which gives the deterministic pathway to compare against.
 robust:
   enabled: true
-  # Realisations per milestone. Mock ones, scaled from the weather year, until
-  # C2E. A yaml list, see the file.
-  realisations: config/realisations_zonal_test.yaml
+  # C2E weather years relative to the milestone, from -4 to 4.
+  weather_years: [-1, 0, 1]
+  # slow, linear or fast. Each value is its own pathway.
+  electrification: [linear]
+  turbine: SWT120_3600
   # ENS share of each realisation's own demand. Every value is its own
   # pathway, in folder tol<value>. 1 = expand once on the worst and stop
   tolerances: [0.02, 1]

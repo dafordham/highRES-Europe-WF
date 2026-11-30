@@ -63,14 +63,20 @@ solved by a loop instead of one least-cost expansion:
    is within the tolerance.
 
 The first expansion always happens. Each value in `robust.tolerances` is a
-separate pathway, in a folder `tol<value>`. With `robust.enabled: false` each
-milestone is one ordinary expansion, the single-weather-year pathway to compare
-against. The loop is in `workflow/scripts/pathway_step.py`, an example config
-in `config/config_robust_fox.yaml`.
+separate pathway, in a folder `tol<value>`, inside a folder for each
+electrification speed in `robust.electrification`. With `robust.enabled: false`
+the workflow is unchanged: each milestone is one ordinary expansion on the
+weather year in `parameters.years`. The loop is in
+`workflow/scripts/pathway_step.py`, an example config in
+`config/config_robust_fox.yaml`.
 
-The realisations in `config/realisations_zonal_test.yaml` are stand-ins until
-the climate data comes in: `make_realisation.py` scales the 2010 weather and
-demand.
+The realisations are weather years of the C2E climate data (one SSP2-4.5 run),
+set in `robust.weather_years` relative to the milestone: by default the
+milestone year and four years either side. `c2e_realisation.py` writes each
+year's demand and its solar and wind capacity factors over a copy of the
+milestone's inputs, with the config's wind availability factors. Hydro,
+run-of-river and Luxembourg, which C2E does not cover, keep the data of the
+weather year in `parameters.years`.
 
 ### Inputs not in the data package
 
@@ -85,6 +91,9 @@ Put these in `resources/`:
 - `highres_scenarios.xls`, with `Coal`, `NaturalgasCCGTnew`, `OilCCGT` and
   `OilOCGT` in BASE
 - `europe_demand_<esys>_<horizon>.csv` for each milestone
+
+The C2E data goes in the folder set in `paths.c2e`, with its
+`capacity_factor_profiles/` and `demand_profiles/` folders as delivered.
 
 ### Running on a SLURM cluster
 
