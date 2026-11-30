@@ -1,32 +1,17 @@
-"""runs one milestone of the pathway through the robust loop
+"""one milestone of a pathway through the robust loop, called by rule
+run_robust_loop in one SLURM job per milestone
 
-called by the run_robust_loop rule, once per milestone, all in one SLURM job.
+1. starting fleet: the milestone's existing capacity after retirement
+   (fleet_from_inputs in GAMS)
+2. rank: dispatch that fleet against every realisation at once, minimising
+   ENS. A realisation is the milestone's inputs for one C2E weather year, in a
+   folder <milestone>_<weather year>
+3. least-cost expansion on the worst, always the first time. New capacity
+   can't go below what earlier expansions built
+4. rank again. Stop once every realisation's ENS share is within the
+   tolerance, otherwise back to 3. Tolerance 1 = expand once on the worst
 
-1. starting fleet = the milestone's inputs: existing capacity after
-   retirement (fleet_from_inputs in GAMS)
-2. rank: dispatch that fleet against every realisation at the same time,
-   minimising ENS
-3. least-cost expansion on the worst one. the first time always, even
-   when everything already clears. new capacity can't go below what earlier
-   expansions built
-4. rank again. if every realisation's ENS share is under the tolerance, stop,
-   otherwise back to 3. tolerance 1 = expand once on the worst and stop
-
-expansions have to be optimal. A dispatch is also allowed to end at status 7
-(feasible but not proven optimal), and its ENS is then an upper bound on the
-minimum: if it's under the tolerance, then that's enough to say it clears.
-
-the work dir is emptied at the start, so a rerun redoes the whole milestone.
-
-a realisation is the milestone's input set for one C2E weather year, built by
-the workflow in a folder <milestone>_<weather year>.
-
-Usage:
-    python3 pathway_step.py --model-dir <milestone dir> --work <output dir> \
-        --realisations <dir> <dir> ... --tolerance 0.01 --gams-settings <txt> \
-        --results-to <results.gdx> --gams <GAMS dir> --code <highres.gms dir> \
-        [--max-iter 5]
-    normally run_robust_loop.py fills all of these in
+The work dir is emptied at the start, so a rerun redoes the milestone.
 """
 
 import argparse
@@ -42,8 +27,9 @@ from caps2dd import read_gdx
 
 HERE = Path(__file__).resolve().parent
 
-# model statuses we accept: 1 optimal, 2 locally optimal, 8 integer.
-# 7 is ok for a dispatch too, its ENS is then an upper bound, see judge()
+# model statuses we accept: 1 optimal, 2 locally optimal, 8 integer. A
+# dispatch may also end at 7 (feasible): its ENS is then an upper bound, so
+# under the tolerance still means it clears. Expansions must be optimal
 OK_MODELSTAT = {1, 2, 8}
 FEASIBLE_MODELSTAT = 7
 
@@ -213,7 +199,7 @@ def main():
     if longest > MAX_PATH:
         sys.exit(f"solve directories would be up to {longest} characters long, over "
                  f"{MAX_PATH}, and GAMS then fails to load CPLEX. Use a shorter "
-                 f"results path or shorter realisation names.")
+                 f"results path.")
 
     # the loop: rank, expand on the worst. from the second rank on, stop
     # when all clear
