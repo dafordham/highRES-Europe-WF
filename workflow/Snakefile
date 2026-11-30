@@ -168,6 +168,9 @@ robust = config.get("robust", {})
 robust_on = robust.get("enabled", False)
 tolerances = []
 realisation_years = []
+if robust_on and not c2e_data:
+    raise ValueError("robust.enabled needs parameters.c2e_data: True, "
+                     "the realisations are C2E weather years")
 if robust_on:
     tolerances = [str(t) for t in robust["tolerances"]]
     modelpath = modelpath / "tol{tolerance}"
