@@ -144,7 +144,11 @@ for yr in years:
         rleap = True
 
     print(rleap)
-    temporal2dd(dstart, dstop, root / out, snakemake.output[0])
+    # C2E has no 29 Feb, so a leap year has one day less
+    tstop = dstop
+    if snakemake.params.c2e_data and calendar.isleap(yr) and dstart <= datetime.datetime(yr, 2, 29) <= dstop:
+        tstop = dstop - datetime.timedelta(days=1)
+    temporal2dd(dstart, tstop, root / out, snakemake.output[0])
 
     euro_demand2dd(
         snakemake.input["europedemandcsvlocation"],
