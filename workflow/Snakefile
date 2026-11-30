@@ -15,11 +15,14 @@ include_rooftop=config["parameters"]["include_rooftop"]
 
 inputyears = config["parameters"]["years"]
 
-base_land_year = config["parameters"]["base_land_year"]
-c2e_data = config["parameters"]["c2e_data"]
-c2e_cf_path = pathlib.Path(config["parameters"]["c2e_cf_path"])
-c2e_dem_path = pathlib.Path(config["parameters"]["c2e_dem_path"])
-c2e_member = config["parameters"]["c2e_member"]
+# C2E climate data. Optional, so configs without it still work
+c2e_data = config["parameters"].get("c2e_data", False)
+base_land_year = config["parameters"].get("base_land_year", 2010)
+c2e_cf_path = pathlib.Path(config["parameters"].get("c2e_cf_path", ""))
+c2e_dem_path = pathlib.Path(config["parameters"].get("c2e_dem_path", ""))
+c2e_member = config["parameters"].get("c2e_member", "A")
+c2e_turbine_onshore = config["parameters"].get("c2e_turbine_onshore", "SWT120_3600")
+c2e_turbine_offshore = config["parameters"].get("c2e_turbine_offshore", "E-126_7580")
 
 # TODO: make grid_regions work
 grid_regions = []
@@ -154,16 +157,19 @@ pathwaypath = "{solar_scenario}_{wind_scenario}_{transmission_scenario}_{emissio
 modelpath=resultspath / "{psys_scenario}_{esys_scenario}_{spatial}" / pathwaypath
 
 # pathways
-# with the robust loop on, every electrification speed and every value in
-# robust.tolerances is its own pathway, in folders <speed>/tol<value>
+# with C2E, every electrification speed is its own pathway, in folder <speed>.
+# with the robust loop on, so is every value in robust.tolerances, in folder
+# tol<value> inside it
+electrifications = []
+if c2e_data:
+    electrifications = config["parameters"]["c2e_dem_elec_scenarios"]
+    modelpath = modelpath / "{electrification}"
 robust = config.get("robust", {})
 robust_on = robust.get("enabled", False)
 tolerances = []
-electrifications = []
 if robust_on:
     tolerances = [str(t) for t in robust["tolerances"]]
-    electrifications = robust["electrification"]
-    modelpath = modelpath / "{electrification}" / "tol{tolerance}"
+    modelpath = modelpath / "tol{tolerance}"
 
 sharedpath=resultspath / "{year}_{spatial}_{solar_scenario}_{wind_scenario}" # added solar and wind scenarios for wildcards
 horizonpath=modelpath / "{horizon}_{year}"
@@ -211,9 +217,10 @@ localrules:
 # pathways
 # Fill in the speeds and tolerances first, then the scenarios as usual.
 all_targets = horizonpath / config["target"]
-if robust_on:
-    all_targets = expand(str(all_targets), electrification=electrifications,
-                         tolerance=tolerances, allow_missing=True)
+if electrifications:
+    all_targets = expand(str(all_targets), electrification=electrifications, allow_missing=True)
+if tolerances:
+    all_targets = expand(str(all_targets), tolerance=tolerances, allow_missing=True)
 
 rule all:
     input:
@@ -363,20 +370,20 @@ rule build_vre_land_avail:
 
 def path_cf(wildcards):
     if int(wildcards.year) < 2015:
-        cf_path = c2e_cf_path / "historical" / c2e_member
+        cf_path = c2e_cf_path / "historical" / c2e_member / "historical" / c2e_member / "output_variables"
         return [
             cf_path / "PV_{year}.csv",
-            cf_path / "Wind-power_{year}_SWT120_3600_onshore_True_density_corrected.csv",
-            cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv",
-            cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv" if windoff_floating else [],
+            cf_path / f"Wind-power_{{year}}_{c2e_turbine_onshore}_onshore_True_density_corrected.csv",
+            cf_path / f"Wind-power_{{year}}_{c2e_turbine_offshore}_onshore_False_density_corrected.csv",
+            cf_path / f"Wind-power_{{year}}_{c2e_turbine_offshore}_onshore_False_density_corrected.csv" if windoff_floating else [],
         ]
 
     cf_path = c2e_cf_path / "future_ssp245"
     return [
         cf_path / "PV_{year}.csv",
-        cf_path / "Wind-power_{year}_SWT120_3600_onshore_True_density_corrected.csv",
-        cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv",
-        cf_path / "Wind-power_{year}_E-126_7580_onshore_False_density_corrected.csv" if windoff_floating else [],
+        cf_path / f"Wind-power_{{year}}_{c2e_turbine_onshore}_onshore_True_density_corrected.csv",
+        cf_path / f"Wind-power_{{year}}_{c2e_turbine_offshore}_onshore_False_density_corrected.csv",
+        cf_path / f"Wind-power_{{year}}_{c2e_turbine_offshore}_onshore_False_density_corrected.csv" if windoff_floating else [],
     ]
 
 rule build_vre_cf_inputs:
@@ -425,6 +432,9 @@ rule build_vre_cf_inputs:
         include_rooftop=include_rooftop,
         windoff_floating=windoff_floating,
         c2e_data=c2e_data,
+        windon_af=windon_af,
+        windoff_bottom_af=windoff_bottom_af,
+        windoff_floating_af=windoff_floating_af,
     notebook:
         "notebooks/highRES-build_vre_cf_inputs.ipynb"
 
@@ -443,7 +453,7 @@ def path_dem(wildcards):
     if int(wildcards.year) < 2015:
         file = f"demand_GWh_currentelectrification_Member{c2e_member}_WY{wildcards.year}.csv"
     else:
-        file = "demand_GWh_linear_MY{horizon}_WY{year}.csv"
+        file = "demand_GWh_{electrification}_MY{horizon}_WY{year}.csv"
     return c2e_dem_path / file
 
 rule build_technoeconomic_inputs:
@@ -452,7 +462,7 @@ rule build_technoeconomic_inputs:
         "resources/highres_scenarios.xls",
         "resources/highres_technoeconomic_database.ods",
         europedemandcsvlocation=(
-            shared_input_path / "resources/europe_demand_{esys_scenario}_{horizon}.csv" if not c2e_data 
+            "resources/europe_demand_{esys_scenario}_{horizon}.csv" if not c2e_data
             else path_dem
         ),
         co2_targets_db="resources/europe_co2_targets.csv",
@@ -486,7 +496,7 @@ rule build_technoeconomic_inputs:
 
 def path_hydro(wildcards):
     if int(wildcards.year) < 2015:
-        cf_path = c2e_cf_path / "historical" / c2e_member
+        cf_path = c2e_cf_path / "historical" / c2e_member / "historical" / c2e_member / "output_variables"
         return {
             "inflow_res": cf_path / "hydro_inflow_{year}.csv",
             "inflow_ror": cf_path / "hydro_ror_{year}.csv",
