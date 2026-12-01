@@ -99,8 +99,10 @@ The C2E data keeps its folders as delivered: `c2e_cf_path` points at
 
 ### Running on a SLURM cluster
 
-Start Snakemake in a `screen` session on a login node. Each milestone is one
-SLURM job, sized in the config's `robust:` block, and Snakemake only waits:
+Start Snakemake in a `screen` session on a machine meant for longer
+processes, not a shared login node (on Fox an interactive node). Snakemake
+runs the small input rules itself, and each milestone is one SLURM job, sized
+in the config's `robust:` block:
 
 ```bash
 snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
@@ -126,7 +128,7 @@ Follow a milestone in `<milestone>/robust.log`. If a job or Snakemake dies, run
 the same command again: finished milestones are kept, and an unfinished one
 starts over. The default target is each milestone's capacity ledger. The
 analysis files (`results.db`, parquet) are not built, because their rule runs
-on the login node and needs about 50 GB.
+where Snakemake runs and needs about 50 GB.
 
 ### Time and disk
 
