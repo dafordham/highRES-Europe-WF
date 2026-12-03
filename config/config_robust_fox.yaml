@@ -21,8 +21,9 @@ robust:
   weather_years: [-4, -3, -2, -1, 0, 1, 2, 3, 4]
   # ENS tolerance, as a share of each realisation's annual demand. Each value
   # is its own pathway. After the first expansion the loop stops once every
-  # realisation is under it. Don't set to zero!
-  tolerances: [0.01]
+  # realisation is under it. Don't set to zero! Quote values under 0.0001:
+  # YAML reads 0.00002 as 2e-05, which is no valid folder name here.
+  tolerances: ["0.00002"]
   # The most ranks per milestone.
   max_iter: 5
   # The SLURM job of one milestone. cores = realisations x CPLEX threads.
@@ -50,7 +51,7 @@ parameters:
   c2e_turbine_onshore: SWT120_3600
   c2e_turbine_offshore: SWT120_3600
   # slow, linear or fast. Each value is its own pathway, in folder <speed>.
-  c2e_dem_elec_scenarios: ["linear"]
+  c2e_dem_elec_scenarios: ["slow"]
   spatials: ["region"]
 
   windoff_floating: True
