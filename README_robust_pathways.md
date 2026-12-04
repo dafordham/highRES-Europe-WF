@@ -17,14 +17,13 @@ Example config: `config/config_robust_fox.yaml`. Not in the data package, in
 `resources/`: `gen_database.csv`, `highres_technoeconomic_database.ods` (with
 the `sunset` column) and `highres_scenarios.xls`.
 
-On SLURM, start Snakemake in `screen` on an interactive node, not a login node:
+Example run command:
 
 ```bash
-snakemake --configfile config/config_robust_fox.yaml my_paths.yaml --rerun-incomplete \
+snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
   --executor slurm --default-resources slurm_account=<account> runtime=12h \
   --keep-going --latency-wait 30 -j 20 -c 54 --rerun-triggers mtime
 ```
 
-`my_paths.yaml` holds your `paths:` block. `-c` must be at least
-`robust.cores`. Each milestone is one SLURM job, logged in
-`<milestone>/robust.log`. If anything dies, run the same command again.
+`-c` must be at least `robust.cores`. Each milestone is one SLURM job, logged
+in `<milestone>/robust.log`. If anything dies, run the same command again.
