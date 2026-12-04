@@ -17,7 +17,7 @@ paths:
 robust:
   enabled: true
   # The realisations: C2E weather years relative to the milestone, from -4
-  # to 4. [0] is one realisation per milestone.
+  # to 4.
   weather_years: [-4, -3, -2, -1, 0, 1, 2, 3, 4]
   # ENS tolerance, as a share of each realisation's annual demand. Each value
   # is its own pathway. After the first expansion the loop stops once every
