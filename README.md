@@ -107,7 +107,7 @@ in the config's `robust:` block:
 ```bash
 snakemake --configfile config/config_robust_fox.yaml --rerun-incomplete \
   --executor slurm --default-resources slurm_account=<account> runtime=12h \
-  --keep-going --latency-wait 30 -j 20 -c 18 --rerun-triggers mtime
+  --keep-going --latency-wait 30 -j 20 -c 54 --rerun-triggers mtime
 ```
 
 - Set the `paths:` block for your machine, or put it in a second config file
