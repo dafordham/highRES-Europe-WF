@@ -1,0 +1,22 @@
+# Pathway 3: one realisation per milestone, the C2E weather year of the
+# milestone itself. Give it last:
+# --configfile config/config_robust_fox.yaml config/config_robust_fox_david.yaml config/config_pathway3_fox_david.yaml
+#
+# The loop expands once on that year and stops, since an expansion leaves it
+# no energy not served. The tolerance only names the folder.
+#
+# Weather years are not in the result paths, so pathway 3 has its own
+# results folder.
+
+paths:
+  results: /fp/projects01/ec85/models/davidac/Article_pathways/work_fox_p3
+
+robust:
+  weather_years: [0]
+  tolerances: ["1"] # 100%, so everything passes after the first expansion.
+  # one realisation x 6 CPLEX threads
+  cores: 6
+  mem_mb: 40000
+
+parameters:
+  c2e_dem_elec_scenarios: ["linear", "slow"]
