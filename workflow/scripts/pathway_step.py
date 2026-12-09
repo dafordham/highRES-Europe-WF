@@ -14,6 +14,7 @@ run_robust_loop in one SLURM job per milestone
 
 import argparse
 import csv
+import os
 import shutil
 import subprocess
 import sys
@@ -245,10 +246,20 @@ def main():
         w.writeheader()
         w.writerows(log)
 
-    # hand the final results.gdx to the workflow, where the ledger reads it
     if final_dir is None:
         sys.exit("not converged: nothing delivered, so the pathway stops here")
-    shutil.copy2(final_dir / "results.gdx", args.results_to)
+
+    # keep only the last rank's dispatch results, to save disk: the earlier
+    # ranks are in iterations.csv, and each can be redone from the expansion
+    # before it
+    for it in range(1, iteration):
+        for name in realisations:
+            (work / f"iter{it}" / name / "results.gdx").unlink(missing_ok=True)
+
+    # hand the final results.gdx to the workflow, where the ledger reads it.
+    # A hard link, not a copy: the same file under both names, no extra disk
+    Path(args.results_to).unlink(missing_ok=True)
+    os.link(final_dir / "results.gdx", args.results_to)
     say(f"delivered {final_dir / 'results.gdx'}")
 
 
