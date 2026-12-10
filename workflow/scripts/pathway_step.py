@@ -249,10 +249,11 @@ def main():
     if final_dir is None:
         sys.exit("not converged: nothing delivered, so the pathway stops here")
 
-    # keep only the last rank's dispatch results, to save disk: the earlier
-    # ranks are in iterations.csv, and each can be redone from the expansion
-    # before it
-    for it in range(1, iteration):
+    # keep the first and the last rank's dispatch results, delete the ones in
+    # between to save disk. The first is the inherited fleet before any
+    # expansion, the last shows the final fleet passes. The others are in
+    # iterations.csv, and each can be redone from the expansion before it
+    for it in range(2, iteration):
         for name in realisations:
             (work / f"iter{it}" / name / "results.gdx").unlink(missing_ok=True)
 
