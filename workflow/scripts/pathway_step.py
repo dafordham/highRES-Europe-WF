@@ -258,7 +258,7 @@ def main():
             (work / f"iter{it}" / name / "results.gdx").unlink(missing_ok=True)
 
     # hand the final results.gdx to the workflow, where the ledger reads it.
-    # A hard link, not a copy: the same file under both names, no extra disk
+    # It is a hard link to the final expansion's file, so it takes no extra disk
     Path(args.results_to).unlink(missing_ok=True)
     os.link(final_dir / "results.gdx", args.results_to)
     say(f"delivered {final_dir / 'results.gdx'}")
