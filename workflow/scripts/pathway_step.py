@@ -153,6 +153,13 @@ def expand(worst, fleet_dd, work, settings, args, iteration):
     copy_inputs(worst["src"], d)
     shutil.copy2(fleet_dd, d / "fixed_caps.dd")
     s, wall = solve(d, ["--fleet_floor=fixed_caps"], for_year(settings, worst["src"]), args)
+    # barrier can stall on an expansion (status 7). its standard start
+    # (baralg 3) solves those, slowly, so try once more with it
+    if s.get("o_modelstat") == FEASIBLE_MODELSTAT:
+        with open(d / "cplex.opt", "a") as f:
+            f.write("baralg 3\n")
+        s, retry = solve(d, ["--fleet_floor=fixed_caps"], for_year(settings, worst["src"]), args)
+        wall += retry
     judge(s, f"iteration {iteration}, expansion", d)
     new_dd = work / f"iter{iteration}" / "fleet_after.dd"
     script("caps2dd.py", "--from", d / "results.gdx", "--to", new_dd, "--gams", args.gams)
